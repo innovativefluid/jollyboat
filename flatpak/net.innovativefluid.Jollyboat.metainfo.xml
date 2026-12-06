@@ -82,6 +82,13 @@
   </keywords>
 
   <releases>
+    <release version="0.4.17" date="2026-12-06">
+      <description>
+        <p>On Windows an update is no longer installed while Jollyboat closes: Windows shutting down at that moment could cut the installation off and leave an app that does not open. It is installed at the next start instead, or when you click "install".</p>
+        <p>If Jollyboat cannot start it now says so instead of staying invisible, a window left on a screen that is gone comes back, and the last two runs are written to jollyboat.log next to the settings.</p>
+        <p>Electron is updated to 45.6.1.</p>
+      </description>
+    </release>
     <release version="0.4.16" date="2026-11-28">
       <description>
         <p>Checked against Sharkord 0.0.33: everything works as before, including its new plugin pages, the metrics page and the pick-several settings, in all themes. The charts on the metrics page now take each theme's own colour.</p>

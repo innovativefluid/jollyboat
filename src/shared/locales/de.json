@@ -196,5 +196,6 @@
   "remember my sharkord login": "Sharkord-Login merken",
   "your sharkord name and password are kept on this computer | jollyboat logs in again when sharkord's login runs out (every 7 days)": "dein Sharkord-Name und Passwort bleiben auf diesem Computer | Jollyboat meldet dich neu an, wenn Sharkords Login abläuft (alle 7 Tage)",
   "kept for {name}": "gemerkt für {name}",
-  "kept from your next login in sharkord on": "wird ab deinem nächsten Login in Sharkord gemerkt"
+  "kept from your next login in sharkord on": "wird ab deinem nächsten Login in Sharkord gemerkt",
+  "Installing version {version}. Jollyboat opens again in a moment.": "Version {version} wird installiert. Jollyboat öffnet sich gleich wieder."
 }

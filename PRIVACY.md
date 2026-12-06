@@ -26,6 +26,9 @@ itself keeps; your Sharkord name and password are kept as well only for servers 
 **remember my sharkord login** (encrypted like the proxy logins), and forgotten when you untick
 it. Nothing of it leaves your computer except to the server it belongs to.
 
+A log of the last two runs (`jollyboat.log`, `jollyboat.log.old` in the same folder): what the
+app did and what went wrong, for bug reports. No server addresses, names or messages go into it.
+
 On Windows, push-to-talk uses a keyboard hook while a hotkey is set: keys are compared with your
 hotkeys and never stored or sent.
 
