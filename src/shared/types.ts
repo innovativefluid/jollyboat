@@ -66,6 +66,12 @@ export type TSettings = {
   spellcheck: boolean;
   /** windows: look for updates on github releases */
   checkUpdates: boolean;
+  /** windows (installed): the version of an update that is downloaded and waits for the next
+   *  start to be installed; the version a start already tried; and "start into the tray" passed
+   *  on to the run that the installer starts */
+  updateReady?: string;
+  updateTried?: string;
+  startHiddenOnce?: boolean;
   /** flash the window, badge and tray on a new message while the window is in the background */
   notifyTray: boolean;
   /** the voice overlay: an always-on-top list of who is in the call and who talks */

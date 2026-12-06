@@ -1,4 +1,4 @@
-import { app, BaseWindow, BrowserWindow, ipcMain, Menu, nativeTheme, powerMonitor, screen, session, shell, WebContentsView } from 'electron';
+import { app, BaseWindow, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, powerMonitor, screen, session, shell, WebContentsView } from 'electron';
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installBasicAuth, refreshBasicAuth } from './basic-auth';
@@ -13,13 +13,13 @@ import { integrateAppImage } from './appimage';
 import { refreshAutoStart } from './autostart';
 import { claimLinksIfFree, findDeepLink, parseDeepLink, PROTOCOL } from './deeplinks';
 import { findServerByUrl, getSettings, onServersChanged, saveSettings } from './settings';
-import { log } from './log';
+import { flushLog, log, logFile, logSettled, openLogFile } from './log';
 import { addUnread, clearUnread, createTray, hasTray, setServerName, setTitleUnread, setVoiceState, appIconFile } from './tray';
 import { installDesktopBridge, sendListVisible, type TConnection } from './desktop';
 import type { TBarState, TTab, TVoiceMember, TVoiceState } from '../shared/types';
 import { applySpellcheck, blockDictionaryDownloads } from './privacy';
 import { initScreenAudio, soundAppsSupported, stopPipeWireShare } from './screen-audio';
-import { canSelfUpdate, loadAutoUpdater, startUpdater } from './updater';
+import { canSelfUpdate, installWaitingUpdate, loadAutoUpdater, startUpdater } from './updater';
 import { cleanPortableLeftovers, pendingFile, portableFile, swapAfterQuit, swapOnQuit } from './portable-update';
 import { askPrompt } from './prompt';
 import { t } from './lang';
@@ -915,8 +915,30 @@ const closeServer = (id: string) => {
   if (v) guarded(() => v.wc.close({ waitForBeforeUnload: true }));
 };
 
+// a window that was put away while its display was still there (hidden in the tray, minimized)
+// keeps its old place: windows only moves the ones it shows. before it is shown again, and when
+// displays go, it is brought back onto one that exists
+const onADisplay = (b: Electron.Rectangle) =>
+  screen.getAllDisplays().some(({ workArea: a }) => {
+    const w = Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x);
+    const h = Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y);
+    // (enough of it to see and grab, and its top edge, where the bar is, inside)
+    return w >= 120 && h >= 60 && b.y >= a.y - 8 && b.y <= a.y + a.height - 40;
+  });
+const bringOnScreen = (win: BaseWindow | null) => {
+  if (!win || win.isDestroyed() || win.isMinimized() || win.isMaximized() || win.isFullScreen()) return;
+  const b = win.getBounds();
+  if (onADisplay(b)) return;
+  const a = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(b.width, a.width);
+  const height = Math.min(b.height, a.height);
+  win.setBounds({ x: a.x + Math.round((a.width - width) / 2), y: a.y + Math.round((a.height - height) / 2), width, height });
+  log('window', 'was outside every display: moved onto the main one');
+};
+
 const focusWindow = (win: BaseWindow) => {
   if (win.isMinimized()) win.restore();
+  bringOnScreen(win);
   win.show();
   win.focus();
 };
@@ -997,8 +1019,21 @@ const showLauncher = (error?: string, serverId?: string, show = true, addUrl?: s
   // an open launcher is only reloaded when there is something new to say
   if (error || addUrl || fresh) win.loadURL(query.size ? `${pageUrl('launcher')}?${query}` : pageUrl('launcher'));
   if (!show) return;
-  if (fresh) win.webContents.once('did-finish-load', () => focusWindow(win));
-  else focusWindow(win);
+  if (!fresh) return focusWindow(win);
+  // shown once its page is there; and if that takes too long or fails, shown anyway (a window
+  // that says nothing is better than an app that seems not to start)
+  let shown = false;
+  const showIt = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
+    focusWindow(win);
+  };
+  win.webContents.once('did-finish-load', showIt);
+  win.webContents.once('did-fail-load', (_e, code, description) => {
+    log('window', 'setup window did not load:', code, description);
+    showIt();
+  });
+  setTimeout(showIt, 4000);
 };
 
 /** a sharkord:// link (from the system, a second start, or the server page): the setup window
@@ -1213,7 +1248,14 @@ const runSmokeTest = async () => {
     const keys = getBridgeStatus().keyUp ? 'push-to-talk' : 'presses only';
     // the installed windows build updates itself: its updater has to load (0.3.1–0.3.8 shipped
     // one that did not)
-    const updater = canSelfUpdate() ? await loadAutoUpdater().then(() => 'ok', (err: Error) => `failed: ${err.message}`) : 'n/a';
+    let updater = canSelfUpdate() ? await loadAutoUpdater().then(() => 'ok', (err: Error) => `failed: ${err.message}`) : 'n/a';
+    // ...and the install-at-start path runs up to the installer (a made-up waiting version; the
+    // check against github then finds nothing newer, or something it does not install here)
+    if (updater === 'ok' && process.platform === 'win32') {
+      saveSettings({ updateReady: '99.0.0' });
+      updater = await installWaitingUpdate(false, true).then(() => 'ok', (err: Error) => `failed at start: ${err.message}`);
+      saveSettings({ updateReady: undefined });
+    }
     // the portable update's swap, tried for real by CI (JOLLYBOAT_SMOKE_SWAP: a copy of the exe,
     // put in as a waiting update; after this run quits it takes the exe's place)
     let swap = '';
@@ -1299,7 +1341,11 @@ app.whenReady().then(() => {
   const woke = () => repaintSoon(1500);
   powerMonitor.on('resume', woke);
   powerMonitor.on('unlock-screen', woke);
-  const displays = () => repaintSoon(500);
+  const displays = () => {
+    repaintSoon(500);
+    bringOnScreen(mainWindow);
+    bringOnScreen(launcherWindow);
+  };
   screen.on('display-added', displays);
   screen.on('display-removed', displays);
   screen.on('display-metrics-changed', displays);
@@ -1324,10 +1370,33 @@ if (!app.requestSingleInstanceLock()) {
     else showWindow();
   });
 
+  // (only the run that holds the lock writes the log file)
+  if (!process.env.JOLLYBOAT_SMOKE) {
+    openLogFile(join(app.getPath('userData'), 'jollyboat.log'), `jollyboat ${__APP_VERSION__} | electron ${process.versions.electron} | ${process.platform} ${process.arch}${PORTABLE ? ' | portable' : ''}`);
+  }
+  // one part of the start that fails must not take the rest with it: it is logged, the app opens
+  const step = (name: string, run: () => unknown) => {
+    try {
+      run();
+    } catch (err) {
+      log('start', `${name} failed:`, scrub(String((err as Error)?.message ?? err)));
+    }
+  };
+  // ...and a start that cannot go on says so and ends, instead of staying behind without a
+  // window (where every further start would only wake it and leave again)
+  const cannotStart = (err: unknown) => {
+    const lines = String((err as Error)?.stack ?? err).split('\n').slice(0, 4).map((l) => scrub(l.trim()));
+    log('error', 'could not start:', lines.join(' | '));
+    flushLog();
+    if (process.env.JOLLYBOAT_SMOKE) console.error('[smoke] could not start', lines.join(' | '));
+    else dialog.showErrorBox('Jollyboat', `Jollyboat could not start.\n\n${lines.join('\n')}${logFile() ? `\n\nMore in ${logFile()}` : ''}`);
+    app.exit(1);
+  };
+
   app.whenReady().then(async () => {
     // a portable copy: what an update left behind goes, and a waiting update swaps in on quit
-    cleanPortableLeftovers();
-    swapOnQuit();
+    step('portable leftovers', cleanPortableLeftovers);
+    step('portable swap', swapOnQuit);
     // dev only: JOLLYBOAT_NETLOG=/path/log.json records every request; SIGUSR2 writes it out
     if (!app.isPackaged && process.env.JOLLYBOAT_NETLOG) {
       const { netLog } = await import('electron');
@@ -1359,7 +1428,7 @@ if (!app.requestSingleInstanceLock()) {
     // hardware access: sony controllers over hid for saved servers (controllers.ts, the light bar
     // for plugins like jollyplay); serial, usb and any other hid device never. electron would
     // otherwise hand a page the first device in a chooser nobody sees
-    installControllers();
+    step('controllers', installControllers);
     session.defaultSession.on('select-serial-port', (event, _ports, _wc, callback) => {
       event.preventDefault();
       callback('');
@@ -1370,19 +1439,19 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     // dns: the operating system's resolver (hosts file, mdns .local names, vpn split dns), no doh upgrade
-    app.configureHostResolver({ enableBuiltInResolver: false, secureDnsMode: 'off' });
-    applySpellcheck(getSettings().spellcheck);
-    applyColorMode();
+    step('dns', () => app.configureHostResolver({ enableBuiltInResolver: false, secureDnsMode: 'off' }));
+    step('spellcheck', () => applySpellcheck(getSettings().spellcheck));
+    step('colour mode', applyColorMode);
     const audioStart = performance.now();
     log('start', `ready after ${Math.round(process.uptime() * 1000)} ms`);
-    log('start', `screen audio: ${initScreenAudio()} in ${Math.round(performance.now() - audioStart)} ms`);
+    step('screen audio', () => log('start', `screen audio: ${initScreenAudio()} in ${Math.round(performance.now() - audioStart)} ms`));
 
     installBasicAuth();
-    installDownloads();
+    step('downloads', installDownloads);
     onServersChanged(refreshBasicAuth);
     installDisplayMediaHandler(() => mainWindow);
     bindMainPage(() => followed()?.wc ?? null);
-    await startBridge();
+    await startBridge().catch((err: Error) => log('start', 'hotkeys failed:', scrub(String(err?.message ?? err))));
     registerIpc({
       connectToServer: (id) => connectToServer(id),
       getMainWindow: () => mainWindow,
@@ -1402,38 +1471,49 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(
       process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null
     );
-    createTray({
-      toggle: toggleWindow,
-      show: showWindow,
-      showLauncher: () => showLauncher(),
-      quit,
-      voiceAction: (action) => followed()?.wc.send('shell:voice-action', action),
-      getMainWindow: () => mainWindow
-    });
+    step('tray', () =>
+      createTray({
+        toggle: toggleWindow,
+        show: showWindow,
+        showLauncher: () => showLauncher(),
+        quit,
+        voiceAction: (action) => followed()?.wc.send('shell:voice-action', action),
+        getMainWindow: () => mainWindow
+      })
+    );
     if (process.env.JOLLYBOAT_SMOKE) return runSmokeTest();
 
-    startUpdater();
+    // --hidden (autostart): stay in the tray until the user asks for a window. (also the run the
+    // installer starts after an update that began from such a start)
+    const hidden = process.argv.includes('--hidden') || !!getSettings().startHiddenOnce;
+    if (getSettings().startHiddenOnce) saveSettings({ startHiddenOnce: undefined });
+    // windows: an update that waits is installed now, before anything opens; the app comes back
+    if (await installWaitingUpdate(hidden).catch(() => false)) return;
+
+    step('updater', startUpdater);
 
     // the tabs from last time come back (a setting), the one shown last in front; with none, the
-    // setup window. --hidden (autostart): stay in the tray until the user asks for a window
-    const hidden = process.argv.includes('--hidden');
+    // setup window
     const { reopenTabs, openServers, lastActiveServerId } = getSettings();
     const reopen = reopenTabs ? openServers : [];
 
-    claimLinksIfFree();
+    step('links', claimLinksIfFree);
     // the appimage: into the app menu, autostart pointing at its current file
-    integrateAppImage();
-    refreshAutoStart();
+    step('appimage', integrateAppImage);
+    step('autostart', refreshAutoStart);
     ready = true;
     quietErrors();
+    setTimeout(logSettled, 15_000);
     // started by a sharkord:// link: the setup window with it, nothing else
     if (startLink) handleDeepLink(startLink);
     else if (reopen.length) {
       for (const id of reopen) connectToServer(id, false, true);
       connectToServer(reopen.includes(lastActiveServerId ?? '') ? lastActiveServerId! : reopen[0]!, !hidden);
     } else showLauncher(undefined, undefined, !hidden);
-  });
+    log('start', hidden ? 'started into the tray' : 'started');
+  }).catch(cannotStart);
 
+  app.on('will-quit', flushLog);
   app.on('before-quit', () => {
     stopPipeWireShare();
     quitting = true;

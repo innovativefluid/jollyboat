@@ -1,16 +1,21 @@
 // Updates. Windows (installed) and the Linux AppImage: electron-updater against GitHub Releases
-// (latest.yml, latest-linux.yml, latest-linux-arm64.yml), downloads in the background and
-// installs on quit (the AppImage replaces its own file). The portable exe updates itself too, in
+// (latest.yml, latest-linux.yml, latest-linux-arm64.yml), downloads in the background. The
+// AppImage replaces its own file on quit. The Windows installer never runs on quit: Windows
+// shutting down right after the app (the app quits because of it, or the user quits and shuts
+// down) kills the installer between removing the old files and writing the new ones, and what is
+// left does not start (electron-builder #7807). It runs at the next start instead, before any
+// window opens, or when the user clicks "install". The portable exe updates itself too, in
 // its own way (portable-update.ts: latest-portable.json, the file swapped next to itself). The
 // .flatpak from GitHub and the mac build: only a notice that a newer release exists (a bundle
 // file has no update channel; an unsigned mac app cannot update itself). The Flathub build
 // checks nothing: Flathub delivers its updates. All run only in packaged builds, every six
 // hours, behind the "check for updates" toggle.
 
-import { app, net, shell } from 'electron';
+import { app, net, Notification, shell } from 'electron';
 import type { TUpdateStatus } from '../shared/types';
 import { log } from './log';
-import { getSettings } from './settings';
+import { getSettings, saveSettings } from './settings';
+import { t } from './lang';
 import { integrateAppImage } from './appimage';
 import { refreshAutoStart } from './autostart';
 import { downloadPortable, portableFile, portableInfo, restartPortable } from './portable-update';
@@ -100,19 +105,77 @@ export const loadAutoUpdater = async () => {
 export const canSelfUpdate = () =>
   (process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR) || (process.platform === 'linux' && !!process.env.APPIMAGE);
 
+const waitsForStart = () => process.platform === 'win32';
+
+let configured: Promise<Awaited<ReturnType<typeof loadAutoUpdater>>> | null = null;
+const selfUpdater = () =>
+  (configured ??= loadAutoUpdater().then((autoUpdater) => {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = !waitsForStart();
+    autoUpdater.allowPrerelease = true; // a release published as pre-release still reaches everyone
+    autoUpdater.logger = null;
+    autoUpdater.on('checking-for-update', () => set({ state: 'checking' }));
+    autoUpdater.on('update-available', (info) => set({ state: 'available', version: info.version }));
+    autoUpdater.on('update-not-available', () => set({ state: 'none' }));
+    autoUpdater.on('update-downloaded', (info) => {
+      // (remembered: the next start installs it)
+      if (waitsForStart() && getSettings().updateReady !== info.version) saveSettings({ updateReady: info.version });
+      set({ state: 'downloaded', version: info.version });
+    });
+    autoUpdater.on('error', (err) => set({ state: 'error', message: err.message.toLowerCase() }));
+    return autoUpdater;
+  }));
+
+/**
+ * Windows, at start, before any window: an update that was downloaded in an earlier run is
+ * installed now (silently, the app comes back by itself). true = the app is quitting for it.
+ * Once per version: if the installer did not do its job, the next start just opens (the setup
+ * window still offers "install"). No network or not the same download any more: opens as usual.
+ */
+export const installWaitingUpdate = async (hidden: boolean, dry = false): Promise<boolean> => {
+  if (!waitsForStart() || !canSelfUpdate() || !app.isPackaged) return false;
+  const { updateReady, updateTried, checkUpdates } = getSettings();
+  if (!updateReady) return false;
+  if (!newer(updateReady, app.getVersion())) {
+    // (it is installed: this is it running)
+    if (!dry) saveSettings({ updateReady: undefined, updateTried: undefined });
+    return false;
+  }
+  if (!checkUpdates || updateTried === updateReady) return false;
+
+  const autoUpdater = await selfUpdater();
+  // (the check finds the download from last time and only verifies it: a second or two)
+  const version = await new Promise<string | null>((resolve) => {
+    const timer = setTimeout(() => done(null), 8000);
+    const got = (info: { version: string }) => done(info.version);
+    const none = () => done(null);
+    const done = (v: string | null) => {
+      clearTimeout(timer);
+      autoUpdater.off('update-downloaded', got);
+      autoUpdater.off('update-not-available', none);
+      autoUpdater.off('error', none);
+      resolve(v);
+    };
+    autoUpdater.on('update-downloaded', got);
+    autoUpdater.on('update-not-available', none);
+    autoUpdater.on('error', none);
+    autoUpdater.checkForUpdates().catch(none);
+  });
+  if (!version || dry) return false;
+
+  // (a start into the tray stays one: the app the installer starts again reads this)
+  saveSettings({ updateTried: version, startHiddenOnce: hidden || undefined });
+  log('updater', 'installing', version, 'before opening');
+  if (!hidden && Notification.isSupported()) {
+    new Notification({ title: 'Jollyboat', body: t('Installing version {version}. Jollyboat opens again in a moment.', { version }), silent: true }).show();
+  }
+  autoUpdater.quitAndInstall(true, true);
+  return true;
+};
+
 const startSelfUpdate = async () => {
-  const autoUpdater = await loadAutoUpdater();
+  const autoUpdater = await selfUpdater();
 
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowPrerelease = true; // a release published as pre-release still reaches everyone
-  autoUpdater.logger = null;
-
-  autoUpdater.on('checking-for-update', () => set({ state: 'checking' }));
-  autoUpdater.on('update-available', (info) => set({ state: 'available', version: info.version }));
-  autoUpdater.on('update-not-available', () => set({ state: 'none' }));
-  autoUpdater.on('update-downloaded', (info) => set({ state: 'downloaded', version: info.version }));
-  autoUpdater.on('error', (err) => set({ state: 'error', message: err.message.toLowerCase() }));
   // the appimage's new file got the new version's name: the menu entry and autostart follow it
   (autoUpdater as unknown as NodeJS.EventEmitter).on('appimage-filename-updated', (path: string) => {
     process.env.APPIMAGE = path;
@@ -151,7 +214,10 @@ export const installUpdateNow = async () => {
   // the portable exe: the new file is in place already, it only has to start
   if (portableFile()) return restartPortable();
 
-  (await loadAutoUpdater()).quitAndInstall();
+  // (silently, and the app starts again: without that the whole setup wizard would open)
+  const autoUpdater = await selfUpdater();
+  if (waitsForStart()) saveSettings({ updateTried: status.version });
+  autoUpdater.quitAndInstall(true, true);
 };
 
 export const openReleasePage = () => {

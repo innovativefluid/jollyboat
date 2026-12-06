@@ -94,6 +94,8 @@ Add your server's address; if a proxy asks for a login first, tick **proxy login
 
 ![The setup window: servers, app settings and privacy](docs/launcher.png)
 
+**If Jollyboat does not open.** On Windows, look in Task Manager for a `Jollyboat` that is already running (end it and start again). If `%LOCALAPPDATA%\Programs\Jollyboat\Jollyboat.exe` is gone, an update was cut off (up to 0.4.16 updates were installed when the app quit, and Windows shutting down at that moment could interrupt them): run the setup from the latest release again, your servers and settings stay. Anything else: `jollyboat.log` in `%APPDATA%\Jollyboat` (Linux: `~/.config/Jollyboat`) says how far the last start got. Since 0.4.17 an update is installed at the next start instead, before the window opens.
+
 Tip: for GPU-encoded screen shares, pick H264 (or AV1 on newer GPUs) as the screen codec in Sharkord's settings, with simulcast off.
 
 ## Build

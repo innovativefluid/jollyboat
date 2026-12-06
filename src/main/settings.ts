@@ -89,6 +89,10 @@ const sanitize = (raw: unknown): TSettings => {
   if (Number.isFinite(r.overlayOpacity)) out.overlayOpacity = Math.min(100, Math.max(0, Math.round(r.overlayOpacity as number)));
   const op = r.overlayPosition as Record<string, unknown> | undefined;
   if (op && Number.isFinite(op.x) && Number.isFinite(op.y)) out.overlayPosition = { x: op.x as number, y: op.y as number };
+  for (const key of ['updateReady', 'updateTried'] as const) {
+    if (typeof r[key] === 'string' && /^\d+\.\d+\.\d+$/.test(r[key] as string)) out[key] = r[key] as string;
+  }
+  if (r.startHiddenOnce === true) out.startHiddenOnce = true;
   if (typeof r.lastSourceName === 'string') out.lastSourceName = r.lastSourceName.slice(0, 200);
   if (typeof r.lastSound === 'string') out.lastSound = r.lastSound.slice(0, 200);
   if (Array.isArray(r.openServers)) {
