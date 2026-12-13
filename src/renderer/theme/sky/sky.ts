@@ -3,7 +3,7 @@
 // then, the moon shows tonight's real phase (by day a sun). No anti-aliasing, no alpha: every
 // fade is a 4 x 4 bayer dither aligned to the canvas, so patterns never swim.
 //
-// Ported from the Pixel Sky design study (pixel-sky.html, design_handoff_pixelsky.md): the
+// Ported from the Pixel Sky design study: the
 // schemes, hills, moon, stars, clouds and shooting stars are its own; the cast and the ui kit
 // stay in the study (the pages here draw their ui in css).
 //

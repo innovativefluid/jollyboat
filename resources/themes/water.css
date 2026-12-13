@@ -47,7 +47,7 @@ html .light {
   --sidebar-accent-foreground: #0a2f52;
   --sidebar-border: rgba(42, 106, 163, 0.26);
   --sidebar-ring: rgba(70, 205, 255, 0.7);
-  /* the aqua tokens as rgb triplets (design_handoff_aqua.md §3) */
+  /* the aqua tokens as rgb triplets */
   --w-pool-top: 232, 246, 255; --w-pool-mid: 159, 216, 246; --w-pool-bot: 47, 136, 216;
   --w-light: 255, 255, 255; --w-light-a: 0.8;
   --w-fg: 10, 47, 82; --w-dim: 43, 81, 112;

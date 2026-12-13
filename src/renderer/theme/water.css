@@ -1,4 +1,4 @@
-/* the water look of the app's own pages (design_handoff_aqua.md): white and blue water under
+/* the water look of the app's own pages: white and blue water under
    glass. on while <html data-look="water">; day (light) and deep (dark) with the colour mode, or
    with the server page's data-theme in the bar and the overlay. the water behind, the panels'
    glass and the boat are drawn by water/water.ts; everything here is the controls on that glass.

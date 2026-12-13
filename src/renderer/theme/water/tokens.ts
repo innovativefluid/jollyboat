@@ -1,4 +1,4 @@
-// the aqua glass look's tokens (design_handoff_aqua.md §3): `day` is the light scheme, `deep`
+// the aqua glass look's tokens: `day` is the light scheme, `deep`
 // the dark one. every colour of the water, the glass and the fizz comes from here; css has the
 // same values in water.css.
 
