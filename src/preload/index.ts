@@ -168,10 +168,11 @@ if (boot.isSavedServer) {
 
   // --- stay logged in: sharkord keeps a 7-day token in localStorage but drops it on any disconnect
   // (up to 0.0.33 it also switches "login automatically" off when an attempt fails, whatever the
-  // reason; later versions only drop the saved token). we hold a copy, hand it back when the page starts without one, and pick up new logins. the copy is
-  // only let go when it has run out, when the server turns it down twice while it can be reached,
-  // or when the user switches automatic login off; a login that failed because the server or the
-  // network was not there yet, and a lost connection sharkord gave up on, are tried again
+  // reason; later versions only drop the saved token). we hold a copy, hand it back when the page
+  // starts without one, and pick up new logins. the copy is only let go when it has run out, when
+  // the server turns it down twice while it can be reached, or when the user switches automatic
+  // login off; a login that failed because the server or the network was not there yet, and a lost
+  // connection sharkord gave up on, are tried again
   if (boot.login) {
     const FLAG = 'sharkord-auto-login';
     const SAVED = 'sharkord-auto-login-token';
