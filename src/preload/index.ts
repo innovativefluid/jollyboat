@@ -167,8 +167,8 @@ if (boot.isSavedServer) {
   }
 
   // --- stay logged in: sharkord keeps a 7-day token in localStorage but drops it on any disconnect
-  // (and switches "login automatically" off when an attempt fails, whatever the reason). we hold
-  // a copy, hand it back when the page starts without one, and pick up new logins. the copy is
+  // (up to 0.0.33 it also switches "login automatically" off when an attempt fails, whatever the
+  // reason; later versions only drop the saved token). we hold a copy, hand it back when the page starts without one, and pick up new logins. the copy is
   // only let go when it has run out, when the server turns it down twice while it can be reached,
   // or when the user switches automatic login off; a login that failed because the server or the
   // network was not there yet, and a lost connection sharkord gave up on, are tried again
@@ -180,6 +180,10 @@ if (boot.isSavedServer) {
     const STRIKES = 'jollyboat-login-strikes';
     let held = boot.login.token;
     let lastFlag: string | null = null;
+    // (sharkord 0.0.34+ leaves the switch on after a failed login and only drops its saved token:
+    // when that token goes without a click or a key and the connect screen shows, it failed)
+    let lastSaved: string | null = null;
+    let vanishedAt = 0;
     let sessionFor = 0;
 
     // the token is a jwt: its "exp" says when the server stops taking it
@@ -321,6 +325,7 @@ if (boot.isSavedServer) {
         void relogin('no login left');
       }
       lastFlag = localStorage.getItem(FLAG);
+      lastSaved = localStorage.getItem(SAVED);
     } catch {
       /* storage blocked */
     }
@@ -329,6 +334,11 @@ if (boot.isSavedServer) {
       try {
         const session = sessionStorage.getItem(SESSION);
         const flag = localStorage.getItem(FLAG);
+        const saved = localStorage.getItem(SAVED);
+        if (session || saved) vanishedAt = 0;
+        else if (lastSaved && flag !== 'false') vanishedAt = Date.now() - lastGesture < 4000 ? 0 : Date.now();
+        const flipped = !!held && !session && lastFlag === 'true' && flag === 'false';
+        const vanished = !!held && !session && vanishedAt > 0 && Date.now() - vanishedAt < 15_000 && !!document.querySelector('form input[type="password"]');
         // (during a login attempt the token sits there for a moment: only a login that lasts counts)
         sessionFor = session ? sessionFor + 1 : 0;
         if (sessionFor === 5) {
@@ -354,9 +364,11 @@ if (boot.isSavedServer) {
               canLogin = true;
             });
           }
-        } else if (held && !session && lastFlag === 'true' && flag === 'false') {
-          // the switch went off: the user's click, or sharkord itself after a login that failed
-          if (Date.now() - lastGesture < 4000) drop('switched off');
+        } else if (held && (flipped || vanished)) {
+          // the switch went off (the user's click, or sharkord itself after a login that failed),
+          // or sharkord dropped its saved token after a login that failed
+          vanishedAt = 0;
+          if (flipped && Date.now() - lastGesture < 4000) drop('switched off');
           else if (expired(held)) loginOrDrop('expired');
           else {
             void reachable().then((up) => {
@@ -378,6 +390,7 @@ if (boot.isSavedServer) {
           void relogin('no login left');
         }
         lastFlag = flag;
+        lastSaved = saved;
       } catch {
         /* storage blocked */
       }
@@ -981,7 +994,11 @@ html.dark[data-jb-bar='lcd'] ${TOPBAR} { background: #18201c !important; border-
     // about 1300 px holds: its close button would be outside. it stays inside the window
     const fixes = document.createElement('style');
     fixes.id = 'jb-fixes';
-    fixes.textContent = '[data-slot="dialog-content"][class*="min-w-7xl"] { min-width: min(80rem, calc(100% - 2rem)) !important; }';
+    // in a narrow window (sharkord 0.0.34+) the sidebars slide out of view by their own width; the
+    // themes' margins would leave a strip of them showing at the edges, so they go a little further
+    fixes.textContent = `[data-slot="dialog-content"][class*="min-w-7xl"] { min-width: min(80rem, calc(100% - 2rem)) !important; }
+@media (width < 48rem) { html .h-dvh .bg-card.border-r.-translate-x-full { translate: calc(-100% - 40px) 0; } }
+@media (width < 64rem) { html .h-dvh .bg-card.border-l.translate-x-full { translate: calc(100% + 40px) 0; } }`;
     (head ?? document.documentElement).append(fixes);
   });
 

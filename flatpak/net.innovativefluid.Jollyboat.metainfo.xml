@@ -82,6 +82,13 @@
   </keywords>
 
   <releases>
+    <release version="0.4.18" date="2026-12-14">
+      <description>
+        <p>Checked with Sharkord 0.0.34. Its new layout has no full-width top bar, so on those servers the Jollyboat bar is a row of its own again. In a narrow window the hidden sidebars no longer show at the edges in the themes.</p>
+        <p>Staying logged in works with Sharkord 0.0.34, which no longer switches automatic login off after a failed login: a login that failed while the server was starting is tried again, and one the server refuses is let go.</p>
+        <p>Electron is updated to 45.7.0.</p>
+      </description>
+    </release>
     <release version="0.4.17" date="2026-12-06">
       <description>
         <p>On Windows an update is no longer installed while Jollyboat closes: Windows shutting down at that moment could cut the installation off and leave an app that does not open. It is installed at the next start instead, or when you click "install".</p>
