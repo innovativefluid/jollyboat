@@ -66,7 +66,8 @@ const sanitize = (raw: unknown): TSettings => {
           ...(e.rememberLogin === true && acct && typeof acct.identity === 'string' && typeof acct.passwordEnc === 'string'
             ? { account: { identity: acct.identity, passwordEnc: acct.passwordEnc } }
             : {}),
-          ...(typeof e.invite === 'string' && INVITE_CODE.test(e.invite) ? { invite: e.invite } : {})
+          ...(typeof e.invite === 'string' && INVITE_CODE.test(e.invite) ? { invite: e.invite } : {}),
+          ...(Array.isArray(e.appLinks) && e.appLinks.some(isScheme) ? { appLinks: [...new Set(e.appLinks.filter(isScheme))].slice(0, 32) } : {})
         }
       ];
     });
@@ -148,6 +149,9 @@ export const getSettings = (): TSettings => {
 };
 
 let saveFailed = false;
+// a link type to another app, as kept with a server (steam, spotify; never the web's own)
+const isScheme = (v: unknown): v is string => typeof v === 'string' && /^[a-z][a-z0-9+.-]{0,31}$/.test(v) && v !== 'http' && v !== 'https';
+
 const serverListeners = new Set<() => void>();
 /** called after any change to the server list (basic-auth filter follows it) */
 export const onServersChanged = (l: () => void) => serverListeners.add(l);
@@ -228,6 +232,12 @@ export const upsertServer = (input: TServerInput): TServerEntry => {
   if (input.rememberLogin ?? existing?.rememberLogin) {
     entry.rememberLogin = true;
     if (existing?.account && existing.url === entry.url) entry.account = existing.account;
+  }
+
+  // allowed app links stay with the address; the editor may take some away, never add
+  if (existing?.appLinks && existing.url === entry.url) {
+    const kept = input.appLinks ? existing.appLinks.filter((s) => input.appLinks!.includes(s)) : existing.appLinks;
+    if (kept.length) entry.appLinks = kept;
   }
 
   if (input.basicAuth && input.basicAuth.username) {
@@ -335,6 +345,15 @@ export const setAccount = (id: string, account: { identity: string; password: st
       return account ? { ...rest, account: { identity: account.identity, passwordEnc: encrypt(account.password) } } : rest;
     })
   });
+};
+/** a link type this server's page may open from now on without asking */
+export const allowAppLink = (id: string, scheme: string) => {
+  if (!isScheme(scheme)) return;
+  const settings = getSettings();
+  saveSettings({
+    servers: settings.servers.map((s) => (s.id !== id || s.appLinks?.includes(scheme) ? s : { ...s, appLinks: [...(s.appLinks ?? []), scheme].slice(-32) }))
+  });
+  serverListeners.forEach((l) => l());
 };
 export const accountFor = (server: TServerEntry) =>
   server.rememberLogin && server.account ? { identity: server.account.identity, password: decryptPassword(server.account.passwordEnc) } : null;

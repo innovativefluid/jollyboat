@@ -463,15 +463,5 @@ html .animate-bounce { animation-name: s-hop; animation-duration: 0.76s; animati
   html .speaking-effect-medium, html .speaking-effect-high, html button::after { animation: none !important; }
 }
 
-/* ---- one bar (html[data-jb-bar], set by Jollyboat): the top bar is the middle of the app's bar,
-   see-through to the sky like the bar's own two ends ---- */
-html[data-jb-bar] .h-dvh > .bg-card.border-b {
-  background: transparent !important;
-  border-image: none !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  animation: none;
-}
-
 /* sharkord's charts (server settings, metrics) draw with --chart-1: the theme's own colour */
 html:root { --chart-1: var(--primary); }

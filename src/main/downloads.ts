@@ -9,6 +9,7 @@ import { app, clipboard, Menu, session, shell, type BaseWindow, type MenuItemCon
 import { join } from 'node:path';
 import { t } from './lang';
 import { log } from './log';
+import { classifyLink, openAppLink } from './applinks';
 import { findServerByUrl } from './settings';
 
 /** one of the server's own files (sharkord serves uploads under /public/), from the same server as the page */
@@ -71,6 +72,14 @@ export const installContextMenu = (wc: WebContents, win: BaseWindow) => {
         { label: t('Save link as…'), click: () => saveUrl(wc, p.linkURL) },
         { label: t('Copy link address'), click: () => clipboard.writeText(p.linkURL) },
         { label: t('Open link in browser'), click: () => shell.openExternal(p.linkURL) }
+      ]);
+    }
+
+    if (p.linkURL && classifyLink(p.linkURL) === 'app') {
+      const server = findServerByUrl(wc.getURL());
+      group([
+        { label: t('Open link'), click: () => server && void openAppLink(win, server, p.linkURL) },
+        { label: t('Copy link address'), click: () => clipboard.writeText(p.linkURL) }
       ]);
     }
 

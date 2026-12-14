@@ -119,7 +119,6 @@ if (boot.ownPage) {
     },
     bar: {
       barAction: (action: string, at?: { x: number; y: number }, arg?: string | string[]) => ipcRenderer.send('bar:action', action, at, arg),
-      barSize: (need: number) => ipcRenderer.send('bar:size', need),
       windowFocused: hasFocus,
       onBarState: (cb: (state: TBarState) => void) => {
         ipcRenderer.on('bar:state', (_e, state) => cb(state));
@@ -673,116 +672,6 @@ if (boot.isSavedServer) {
     });
   };
 
-  // --- one bar: sharkord's top bar in the middle of ours ------------------------------------
-  // the server view's top bar (not the settings screen, which covers the page with its own)
-  const TOPBAR = '.h-dvh > .bg-card.border-b';
-  let lastTopbar: boolean | null = null;
-  // a dialog's dark backdrop over the page: the bar's ends darken with it (merged, they would
-  // stay bright beside its darkened middle)
-  let lastModal = false;
-  // covered by something of its own (a plugin's full-window view, like Jollyplay's games, or the
-  // picture viewer): our bar's ends would show that through, so the bar goes back to its own row.
-  // a dialog's backdrop does not count (the bar dims with it instead)
-  // a sheet (sharkord's mod view, a side panel) or a dialog reaching up under the bar's ends: its
-  // close button would sit under our window buttons, so the bar goes back to its own row as well.
-  // menus and popovers do not count: they hang from what opened them and would move with the page
-  const covered = (bar: Element) => {
-    const r = bar.getBoundingClientRect();
-    if (r.height < 4) return false;
-    const css = getComputedStyle(document.documentElement);
-    const endL = parseFloat(css.getPropertyValue('--jb-bar-l')) || 0;
-    const endR = parseFloat(css.getPropertyValue('--jb-bar-r')) || 0;
-    const width = document.documentElement.clientWidth;
-    for (const c of Array.from(document.querySelectorAll('[data-state="open"]:is([data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"])'))) {
-      if (c.matches('[data-slot="sheet-content"]:not(.bottom-0)')) return true;
-      const b = c.getBoundingClientRect();
-      if (b.height > 0 && b.top < r.bottom + 8 && (b.left < endL + 8 || b.right > width - endR - 8)) return true;
-    }
-    // an open menu or dialog makes the page ignore the pointer (pointer-events: none on the body),
-    // and a hit test with it would only find <html>: for the look, the body takes the pointer
-    const body = document.body;
-    const pe = body.style.pointerEvents;
-    if (pe) body.style.pointerEvents = 'auto';
-    try {
-      return [r.left + 4, r.left + r.width / 2, r.right - 4].some((x) => {
-        const el = document.elementFromPoint(x, r.top + r.height / 2);
-        return !!el && el !== document.documentElement && el !== body && !bar.contains(el) && !el.closest('[data-slot$="-overlay"], [data-radix-popper-content-wrapper], [data-sonner-toaster]');
-      });
-    } finally {
-      if (pe) body.style.pointerEvents = pe;
-    }
-  };
-  const reportTopbar = () => {
-    const bar = document.querySelector(TOPBAR);
-    const on = !!bar && !document.querySelector('div:not(.relative) > .h-dvh.bg-background') && !covered(bar);
-    const modal = !!document.querySelector('[data-slot$="-overlay"][data-state="open"]');
-    if (modal !== lastModal) {
-      lastModal = modal;
-      ipcRenderer.send('server:modal', modal);
-    }
-    if (on === lastTopbar) return;
-    lastTopbar = on;
-    ipcRenderer.send('server:topbar', on);
-  };
-  // main says how much room our bar's two ends take, or null: the page is below the bar again.
-  // the top bar takes the bar's height and draws its background (the look's, see the themes);
-  // its own server-list and settings buttons go (the bar has them), the rest stays sharkord's
-  const BAR_CSS = `
-html[data-jb-bar] ${TOPBAR} {
-  display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important; column-gap: 8px !important;
-  height: var(--jb-bar-h) !important; min-height: 0 !important; box-sizing: border-box !important;
-  margin: 0 !important; width: 100% !important; border-radius: 0 !important;
-  padding: 0 var(--jb-bar-r) 0 var(--jb-bar-l) !important;
-}
-/* its server-list button stays (it hides or shows our tabs); its settings button is ours already */
-html[data-jb-bar] ${TOPBAR} > :first-child > :not(:first-child) { display: none !important; }
-/* the window is dragged by the free space of the middle only: a drag region anywhere under the
-   bar's own ends would take their clicks (the window's drag regions ignore which view is on top) */
-html[data-jb-bar] ${TOPBAR} > * { min-width: 0; -webkit-app-region: drag; }
-/* (the search keeps some of its column free: there the window can be dragged) */
-html[data-jb-bar] ${TOPBAR} > * > * { -webkit-app-region: no-drag; }
-html[data-jb-bar] ${TOPBAR} > :nth-child(2) > button { width: min(24rem, calc(100% - 64px)); min-width: 0; padding-top: 4px; padding-bottom: 4px; }
-html[data-jb-bar='lcd'] ${TOPBAR} { background: #a6b08a !important; border: 0 !important; border-bottom: 2px solid #1a221c !important; box-shadow: none !important; }
-html.dark[data-jb-bar='lcd'] ${TOPBAR} { background: #18201c !important; border-bottom-color: #c4d6a6 !important; }
-`;
-  ipcRenderer.on('shell:bar', (_e, bar: { look?: unknown; h?: unknown; l?: unknown; r?: unknown } | null) => {
-    const root = document.documentElement;
-    if (!root) return;
-    if (!bar) {
-      root.removeAttribute('data-jb-bar');
-      return;
-    }
-    if (!document.getElementById('jb-bar')) {
-      const style = document.createElement('style');
-      style.id = 'jb-bar';
-      style.textContent = BAR_CSS;
-      (document.head ?? root).append(style);
-    }
-    const px = (v: unknown) => `${Math.max(0, Math.min(5000, Number(v) || 0))}px`;
-    root.style.setProperty('--jb-bar-h', px(bar.h));
-    root.style.setProperty('--jb-bar-l', px(bar.l));
-    root.style.setProperty('--jb-bar-r', px(bar.r));
-    root.setAttribute('data-jb-bar', bar.look === 'water' || bar.look === 'retro' || bar.look === 'sky' || bar.look === 'xmas' ? bar.look : 'lcd');
-  });
-
-  // (a view shown by a class change brings no new nodes: looked at once a second as well)
-  setInterval(() => document.body && reportTopbar(), 1000);
-
-  // the top bar's check measures the page (a forced layout and three hit tests): it runs when
-  // nodes come or go (a dialog, a sheet, a view) and once a second, not on the class changes of
-  // the voice rows, which come many times a second while someone speaks
-  let topbarQueued = false;
-  const scheduleTopbar = () => {
-    if (topbarQueued) return;
-    topbarQueued = true;
-    const run = () => {
-      topbarQueued = false;
-      if (document.body) reportTopbar();
-    };
-    if (document.hidden) setTimeout(run, 100);
-    else requestAnimationFrame(run);
-  };
-
   let scheduled = false;
   const report = () => {
     scheduled = false;
@@ -979,7 +868,6 @@ html.dark[data-jb-bar='lcd'] ${TOPBAR} { background: #18201c !important; border-
       markSettings();
       rescope();
       schedule();
-      scheduleTopbar();
       scheduleScheme();
     }).observe(document.body, { subtree: true, childList: true });
     markSettings();
@@ -987,7 +875,6 @@ html.dark[data-jb-bar='lcd'] ${TOPBAR} { background: #18201c !important; border-
     for (const ev of ['playing', 'emptied', 'ended', 'loadeddata']) document.addEventListener(ev, schedule, true);
     rescope();
     schedule();
-    scheduleTopbar();
     const head = document.querySelector('head');
     if (head) new MutationObserver(reportTitle).observe(head, { subtree: true, childList: true, characterData: true });
     reportTitle();

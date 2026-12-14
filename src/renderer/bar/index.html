@@ -72,16 +72,6 @@
       body.tabs-on .name { display: none; }
       body:not(.tabs-on) :is(.tabs, .add, .more-tabs) { display: none; }
 
-      /* merged with sharkord's top bar: this page is one end of the bar, see-through (the page
-         under it draws the bar's background), the other end's parts hidden */
-      html body.merged { background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
-      body.merged.part-main :is(.spacer, .zoom, #popout, #settings, #more, .controls) { display: none !important; }
-      body.merged.part-main .bar { padding-right: 4px; }
-      body.part-right :is(canvas.mark, svg.mark-water, .name, .tabs, #more-tabs, #add) { display: none !important; }
-      body.part-right .bar { padding-left: 4px; }
-      /* a dialog's backdrop over the page (sharkord's: black at half) */
-      body.merged.dim::after { content: ''; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); pointer-events: none; z-index: 10; }
-
       /* the water look: a frosted glass bar, glass chips (the way to the settings filled with
          water), the boat smooth, bobbing on a line of water (moved by main.ts, a few times a second) */
       [data-look='water'] body {
@@ -171,8 +161,7 @@
       @keyframes r-wave { 0% { opacity: 0; } 33% { opacity: 1; } }
       @keyframes r-wave2 { 0% { opacity: 0; } 66% { opacity: 1; } }
       /* the pixel sky: the bar is a strip of the sky (its stars twinkling, now and then a shooting
-         star); everything on it stands on chips, never on the sky itself. merged, the page's
-         own sky shows through the bar's ends */
+         star); everything on it stands on chips, never on the sky itself */
       :root[data-look='sky'] body { background: var(--sk-sky); border-bottom: 0; }
       [data-look='sky'] .bar { position: relative; z-index: 1; padding-left: 8px; gap: 6px; }
       [data-look='sky'] .name { font: 700 13px/1 var(--sk-font); color: var(--sk-ink); padding: 5px 12px; border-image: var(--k-chip); }
@@ -209,12 +198,11 @@
       [data-look='sky'] .tab svg.voice .w1 { animation: r-wave 1.2s steps(1, end) infinite; }
       [data-look='sky'] .tab svg.voice .w2 { animation: r-wave2 1.2s steps(1, end) infinite; }
       /* a dialog over the page below: the bar's ends sink under the same dithered shade */
-      [data-look='sky'] body.merged.dim::after { background: var(--sk-shade); mask: var(--sk-d8); }
       @media (prefers-reduced-motion: reduce) {
         [data-look='sky'] .tab.born, [data-look='sky'] .tab .unread, [data-look='sky'] .tab .count, [data-look='sky'] .tab svg.voice path, [data-look='sky'] .chip::after { animation: none; }
       }
       /* christmas: the bar is a strip of the scene's glow (bokeh drifting, sparkles); chips are
-         glass pills, the chosen ones gel. merged, the page's own scene shows through */
+         glass pills, the chosen ones gel */
       :root[data-look='xmas'] body { background: var(--xm-bg); border-bottom: 0; }
       [data-look='xmas'] .bar { position: relative; z-index: 1; gap: 6px; }
       [data-look='xmas'] :is(.name, .chip, .zoom span, .controls button) {
@@ -236,7 +224,6 @@
       [data-look='xmas'] .tab.off { color: var(--xm-mute); }
       [data-look='xmas'] .tab.born { animation: xm-pop 320ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
       @keyframes xm-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-      [data-look='xmas'] body.merged.dim::after { background: rgba(0, 10, 4, 0.35); }
       @media (prefers-reduced-motion: reduce) {
         [data-look='xmas'] .tab.born { animation: none; }
       }

@@ -84,7 +84,8 @@
   <releases>
     <release version="0.4.18" date="2026-12-14">
       <description>
-        <p>Checked with Sharkord 0.0.34. Its new layout has no full-width top bar, so on those servers the Jollyboat bar is a row of its own again. In a narrow window the hidden sidebars no longer show at the edges in the themes.</p>
+        <p>Links to other apps (steam://, spotify: and the like) on a server now open after you say yes. "Always" skips the question for that server and that kind of link; the server's settings list them to take back.</p>
+        <p>Checked with Sharkord 0.0.34. Its new layout has no full-width top bar, so the Jollyboat bar no longer merges with it and is always a row of its own. In a narrow window the hidden sidebars no longer show at the edges in the themes.</p>
         <p>Staying logged in works with Sharkord 0.0.34, which no longer switches automatic login off after a failed login: a login that failed while the server was starting is tried again, and one the server refuses is let go.</p>
         <p>Electron is updated to 45.7.0.</p>
       </description>

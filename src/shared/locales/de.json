@@ -197,5 +197,13 @@
   "your sharkord name and password are kept on this computer | jollyboat logs in again when sharkord's login runs out (every 7 days)": "dein Sharkord-Name und Passwort bleiben auf diesem Computer | Jollyboat meldet dich neu an, wenn Sharkords Login abläuft (alle 7 Tage)",
   "kept for {name}": "gemerkt für {name}",
   "kept from your next login in sharkord on": "wird ab deinem nächsten Login in Sharkord gemerkt",
-  "Installing version {version}. Jollyboat opens again in a moment.": "Version {version} wird installiert. Jollyboat öffnet sich gleich wieder."
+  "Installing version {version}. Jollyboat opens again in a moment.": "Version {version} wird installiert. Jollyboat öffnet sich gleich wieder.",
+  "Open this link in another app?": "Diesen Link in einer anderen App öffnen?",
+  "{server} wants to open:": "{server} möchte öffnen:",
+  "Open": "Öffnen",
+  "Cancel": "Abbrechen",
+  "Always open {scheme} links from {server}": "{scheme}-Links von {server} immer öffnen",
+  "Open link": "Link öffnen",
+  "opens these links to other apps without asking (× to ask again):": "öffnet diese Links zu anderen Apps ohne Nachfrage (× fragt wieder):",
+  "ask again before opening {scheme} links": "vor dem Öffnen von {scheme}-Links wieder fragen"
 }

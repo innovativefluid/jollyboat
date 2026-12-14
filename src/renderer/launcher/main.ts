@@ -88,8 +88,30 @@ const formInput = (): TServerInput => ({
   url: fUrl.value,
   name: fName.value,
   basicAuth: authBox.checked && fUser.value ? { username: fUser.value, password: fPass.value } : null,
-  rememberLogin: rememberBox.checked
+  rememberLogin: rememberBox.checked,
+  appLinks: editLinks
 });
+
+// the link types to other apps the server's page opens without asking; × takes one away (saved
+// with the rest of the editor)
+let editLinks: string[] = [];
+const renderLinks = () => {
+  const box = $('app-link-list');
+  box.replaceChildren(
+    ...editLinks.map((scheme) => {
+      const b = document.createElement('button');
+      b.className = 'pill minor small';
+      b.textContent = `${scheme}: ×`;
+      b.title = t('ask again before opening {scheme} links', { scheme: `${scheme}:` });
+      b.onclick = () => {
+        editLinks = editLinks.filter((s) => s !== scheme);
+        renderLinks();
+      };
+      return b;
+    })
+  );
+  $('app-links').hidden = !editLinks.length;
+};
 
 const resetRemove = () => {
   confirmingRemove = false;
@@ -107,6 +129,8 @@ const openEditor = (server?: TServerEntry) => {
   authBox.checked = !!server?.basicAuth;
   authFields.hidden = !authBox.checked;
   rememberBox.checked = !!server?.rememberLogin;
+  editLinks = [...(server?.appLinks ?? [])];
+  renderLinks();
   rememberFields.hidden = !rememberBox.checked;
   // (the name only: the password stays in the main process)
   hint(rememberStatus, server?.account ? t('kept for {name}', { name: server.account.identity }) : t('kept from your next login in sharkord on'), server?.account ? 'good' : undefined);

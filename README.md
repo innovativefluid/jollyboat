@@ -23,9 +23,9 @@ A desktop app for [Sharkord](https://sharkord.com) servers, for Windows, Linux a
 - **Proxy logins** — servers behind a login page of their proxy (basic auth), staying logged in, invite links, and share codes that pass a server on to a friend with its proxy login and an invite.
 - **Saving pictures and files** — a save button and a right-click menu; the app saves them itself, so it works behind a proxy login, where another browser couldn't open them.
 - **sharkord:// links** — the "Add to desktop app" links under a server's login open Jollyboat's setup window with the server filled in.
+- **Links to other apps** — a steam://, spotify: or other app link on a server opens after you say yes; "always" for a server skips the question next time (the server's settings list them to take back).
 
 **Around it**
-- **One bar on top** — Sharkord's own top bar (search, member list, voice and plugin buttons) joins Jollyboat's bar: one row with your tabs on the left and zoom, settings and the window buttons on the right. At a big zoom in a small window they go back to two rows.
 - **Tray** — in voice, talking, muted, deafened, new messages; its icon matches your theme.
 - **Controllers for plugins** — game controllers reach the page (Flatpak too), and plugins like Jollyplay may light up a DualShock 4 or DualSense.
 - **Light, dark or auto**, **English, German and Polish**, zoom per server.

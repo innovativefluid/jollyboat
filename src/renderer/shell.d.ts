@@ -46,7 +46,6 @@ declare global {
       onPickerSources: (cb: (sources: TCaptureSource[], lastName: string | null, sound: import('../shared/types').TPickerSound | null) => void) => void;
       promptAnswer: (answer: boolean) => void;
       /** what this end of the bar needs, in window px */
-      barSize: (need: number) => void;
       barAction: (
         action: 'settings' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'menu' | 'minimize' | 'maximize' | 'close' | 'popout' | 'tab' | 'tab-close' | 'tab-move' | 'tab-menu' | 'add' | 'overflow',
         at?: { x: number; y: number },

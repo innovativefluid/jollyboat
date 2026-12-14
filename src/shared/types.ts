@@ -37,6 +37,8 @@ export type TServerEntry = {
   /** a Sharkord invite code (from an invite link or a share code): the page opens with it until
    *  someone logs in there */
   invite?: string;
+  /** link types to other apps (steam, spotify, …) this server's page may open without asking */
+  appLinks?: string[];
 };
 
 /** what an import did: names, ids still without their proxy password, ids whose proxy wants a
@@ -52,6 +54,8 @@ export type TServerInput = {
   rememberLogin?: boolean;
   /** an invite code; null drops a stored one (an invite link as the url brings its own) */
   invite?: string | null;
+  /** the app link types still allowed (the editor can only take some away) */
+  appLinks?: string[];
 };
 
 export type TSettings = {
@@ -125,10 +129,6 @@ export type TTab = {
 };
 
 export type TBarState = {
-  /** the bar shares its row with sharkord's top bar: both ends transparent, the middle is the page */
-  merged: boolean;
-  /** merged, and a dialog's backdrop darkens the page: the bar's ends darken too */
-  dim: boolean;
   server: string;
   zoom: number;
   theme: 'light' | 'dark' | null;

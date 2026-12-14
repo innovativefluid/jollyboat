@@ -133,7 +133,8 @@ const pickServerInput = (input: unknown): TServerInput => {
       auth && typeof auth.username === 'string'
         ? { username: auth.username.slice(0, 200), password: String(auth.password ?? '').slice(0, 500) }
         : null,
-    rememberLogin: i.rememberLogin === true
+    rememberLogin: i.rememberLogin === true,
+    ...(Array.isArray(i.appLinks) ? { appLinks: i.appLinks.filter((s): s is string => typeof s === 'string').slice(0, 32) } : {})
   };
 };
 
