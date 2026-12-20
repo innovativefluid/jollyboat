@@ -82,6 +82,12 @@
   </keywords>
 
   <releases>
+    <release version="0.4.19" date="2026-12-20">
+      <description>
+        <p>Checked with Sharkord 0.0.35. The list of its new searchable pickers (for example multiple-choice plugin settings) now shows the highlighted entry in each theme's colours.</p>
+        <p>Electron is updated to 45.8.2.</p>
+      </description>
+    </release>
     <release version="0.4.18" date="2026-12-14">
       <description>
         <p>Links to other apps (steam://, spotify: and the like) on a server now open after you say yes. "Always" skips the question for that server and that kind of link; the server's settings list them to take back.</p>

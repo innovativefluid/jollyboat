@@ -426,13 +426,13 @@ html [class*="bg-[#ec4245]"] {
 
 html [data-slot="dropdown-menu-item"], html [data-slot="context-menu-item"], html [data-slot="select-item"] { border-radius: 10px 7px 10px 7px; }
 html [data-slot="dropdown-menu-item"][data-highlighted], html [data-slot="context-menu-item"][data-highlighted],
-html [data-slot="select-item"][data-highlighted] {
+html [data-slot="select-item"][data-highlighted], html [data-slot="popover-content"] [role="option"][data-active] {
   color: #fff;
   background: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 50%), linear-gradient(to top, rgb(var(--w-liq-b)), rgb(var(--w-liq-a)));
   text-shadow: 0 1px 1px rgba(var(--w-on-liq-shade), 0.9);
 }
 html [data-slot="dropdown-menu-item"][data-highlighted] svg, html [data-slot="context-menu-item"][data-highlighted] svg,
-html [data-slot="select-item"][data-highlighted] svg { color: #fff; }
+html [data-slot="select-item"][data-highlighted] svg, html [data-slot="popover-content"] [role="option"][data-active] svg { color: #fff; }
 html [data-slot$="menu-item"][data-variant="destructive"][data-highlighted] { background: linear-gradient(to top, #8e1f33, #d9576b); }
 /* where the keyboard is: a halo of light */
 html :focus-visible:not(input):not(textarea):not(.ProseMirror):not([data-slot="input"]):not([data-slot$="-item"]) { outline: 2px solid rgba(var(--w-glow), 0.85); outline-offset: 2px; }

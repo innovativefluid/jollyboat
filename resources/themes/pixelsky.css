@@ -301,9 +301,9 @@ html [data-slot="tooltip-content"] svg { display: none; }
 /* menu items: the one under the pointer or the keys filled with the ink */
 html [data-slot="dropdown-menu-item"], html [data-slot="context-menu-item"], html [data-slot="select-item"] { border-radius: 0; }
 html [data-slot="dropdown-menu-item"][data-highlighted], html [data-slot="context-menu-item"][data-highlighted],
-html [data-slot="select-item"][data-highlighted] { background: transparent; border-image: var(--k-row); color: var(--s-on-fill); }
+html [data-slot="select-item"][data-highlighted], html [data-slot="popover-content"] [role="option"][data-active] { background: transparent; border-image: var(--k-row); color: var(--s-on-fill); }
 html [data-slot="dropdown-menu-item"][data-highlighted] svg, html [data-slot="context-menu-item"][data-highlighted] svg,
-html [data-slot="select-item"][data-highlighted] svg { color: var(--s-on-fill); }
+html [data-slot="select-item"][data-highlighted] svg, html [data-slot="popover-content"] [role="option"][data-active] svg { color: var(--s-on-fill); }
 html [data-slot$="menu-item"][data-variant="destructive"] { color: var(--s-warn); }
 html [data-slot$="menu-separator"] { background: color-mix(in srgb, var(--s-edge) 45%, var(--s-panel)); }
 /* cards (settings, profiles): panels too */
