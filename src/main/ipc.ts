@@ -7,6 +7,7 @@ import { applyColorMode } from './colormode';
 import { broadcastLook, currentLook, currentPalette } from './look';
 import { getAutoStart, isAutoStartSupported, setAutoStart } from './autostart';
 import { basicHeaderFor } from './basic-auth';
+import { readCapped } from './fetch-safe';
 import { getBridgeStatus, getBridgeToken } from './hotkeys/bridge';
 import { isOwnPageUrl, ownPageOf } from './paths';
 import { applySpellcheck } from './privacy';
@@ -138,6 +139,9 @@ const pickServerInput = (input: unknown): TServerInput => {
   };
 };
 
+// a server's /info is a few kilobytes
+const MAX_INFO = 1024 * 1024;
+
 const testServer = async (input: TServerInput): Promise<TTestResult> => {
   let origin: string;
 
@@ -162,17 +166,21 @@ const testServer = async (input: TServerInput): Promise<TTestResult> => {
   }
 
   try {
-    const res = await net.fetch(`${origin}/info`, { headers, signal: AbortSignal.timeout(8000) });
+    // (a redirect is not followed with the proxy login on board: chromium would hand it to
+    // whatever host the answer points at)
+    const res = await net.fetch(`${origin}/info`, { headers, signal: AbortSignal.timeout(8000), redirect: headers['Authorization'] ? 'error' : 'follow' });
 
     if (res.status === 401) return { ok: false, status: 401, error: t('proxy login wrong or missing') };
     if (!res.ok) return { ok: false, status: res.status, error: `http ${res.status}` };
 
-    const info = await res.json();
+    const body = await readCapped(res, MAX_INFO);
+    const info = body && JSON.parse(body.toString('utf8'));
 
     if (typeof info?.serverId !== 'string') return { ok: false, error: t('not a sharkord server') };
 
     return { ok: true, info, version: res.headers.get('x-sharkord-version') ?? undefined };
   } catch (err) {
+    if (/redirect/i.test((err as Error).message)) return { ok: false, error: t('this address sends you on to another | use the one it ends at') };
     return { ok: false, error: `${t('unreachable')} | ${(err as Error).message.toLowerCase().replace(/^net::err_/, '').replace(/_/g, ' ')}` };
   }
 };
@@ -306,6 +314,8 @@ export const registerIpc = ({ connectToServer, spellcheckAtStart, onLookChange, 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identity: account.identity, password: account.password }),
+        // (never on to another address with the password in it)
+        redirect: 'error',
         signal: AbortSignal.timeout(10_000)
       });
       const body = (await res.json().catch(() => null)) as { token?: unknown; errors?: unknown } | null;

@@ -301,5 +301,9 @@ html ::-webkit-scrollbar-thumb { background: var(--jb-dim); border-radius: 4px; 
 html ::-webkit-scrollbar-thumb:hover { background: var(--jb-ink); }
 html body { scrollbar-color: var(--jb-dim) transparent; }
 
+/* the times beside names: sharkord fades its main colour there, which these colours do not carry */
+html .text-primary\/60 { color: var(--muted-foreground); }
+/* the message box's placeholder: half of the quiet colour is not enough on these */
+html .text-muted-foreground\/50 { color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); }
 /* sharkord's charts (server settings, metrics) draw with --chart-1: the theme's own colour */
 html:root { --chart-1: var(--primary); }

@@ -115,8 +115,8 @@ export type TSettings = {
 export type TTab = {
   id: string;
   name: string;
-  /** the server's logo as a data url, once fetched */
-  logo: string | null;
+  /** the tab shows another host than its server (then `name` is that host) */
+  away: boolean;
   active: boolean;
   /** unread messages (sharkord's count) and whether one of them mentions us */
   unread: number;

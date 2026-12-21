@@ -18,8 +18,8 @@
   --r-dot-a: #ffffff; --r-dot-b: #ff8cc6; --r-dot-c: #a98bff;
   --r-face: #ffe9f4; --r-light: #ffffff; --r-mid: #ffd3e9; --r-shadow: #d58fb6; --r-dark: #6e2d5c;
   --r-ink: #3a1530; --r-dim: #7a4568; --r-mute: #a87a96;
-  --r-title-a: #ff5fae; --r-title-b: #a77bff; --r-title-ink: #ffffff;
-  --r-sel: #e8338d; --r-sel-ink: #ffffff; --r-field: #ffffff; --r-accent: #d6337f; --r-accent-hi: #ff8cc6; --r-warn: #c4223d;
+  --r-title-a: #e0358b; --r-title-b: #8a55f0; --r-title-ink: #ffffff;
+  --r-sel: #dc2b83; --r-sel-ink: #ffffff; --r-field: #ffffff; --r-accent: #d6337f; --r-accent-hi: #ff8cc6; --r-warn: #c4223d;
   --r-drop: rgba(110, 45, 92, 0.32);
   /* the lcd tokens and fonts, for the bits of the pages that use them directly */
   --px: var(--r-title-font); --body: var(--r-font);
@@ -34,8 +34,8 @@
   --r-dot-a: #ffd6ee; --r-dot-b: #ff4fa3; --r-dot-c: #8f6bff;
   --r-face: #2d1b3d; --r-light: #6a4688; --r-mid: #43295a; --r-shadow: #170c22; --r-dark: #07030b;
   --r-ink: #ffe3f3; --r-dim: #d9aacb; --r-mute: #a77f9c;
-  --r-title-a: #ff3fa4; --r-title-b: #6f45f0; --r-title-ink: #ffffff;
-  --r-sel: #ff3fa4; --r-sel-ink: #ffffff; --r-field: #1a0f24; --r-accent: #d42a83; --r-accent-hi: #ff8fcf; --r-warn: #ff6f8a;
+  --r-title-a: #df2f8b; --r-title-b: #6f45f0; --r-title-ink: #ffffff;
+  --r-sel: #df2f8b; --r-sel-ink: #ffffff; --r-field: #1a0f24; --r-accent: #d42a83; --r-accent-hi: #ff8fcf; --r-warn: #ff6f8a;
   --r-drop: rgba(0, 0, 0, 0.45);
   --spark: #ffe3f3; --fg-rgb: 255, 227, 243; --dim-rgb: 217, 170, 203;
   color-scheme: dark;
@@ -46,8 +46,8 @@
     --r-dot-a: #ffd6ee; --r-dot-b: #ff4fa3; --r-dot-c: #8f6bff;
     --r-face: #2d1b3d; --r-light: #6a4688; --r-mid: #43295a; --r-shadow: #170c22; --r-dark: #07030b;
     --r-ink: #ffe3f3; --r-dim: #d9aacb; --r-mute: #a77f9c;
-    --r-title-a: #ff3fa4; --r-title-b: #6f45f0; --r-title-ink: #ffffff;
-    --r-sel: #ff3fa4; --r-sel-ink: #ffffff; --r-field: #1a0f24; --r-accent: #d42a83; --r-accent-hi: #ff8fcf; --r-warn: #ff6f8a;
+    --r-title-a: #df2f8b; --r-title-b: #6f45f0; --r-title-ink: #ffffff;
+    --r-sel: #df2f8b; --r-sel-ink: #ffffff; --r-field: #1a0f24; --r-accent: #d42a83; --r-accent-hi: #ff8fcf; --r-warn: #ff6f8a;
     --r-drop: rgba(0, 0, 0, 0.45);
     --spark: #ffe3f3; --fg-rgb: 255, 227, 243; --dim-rgb: 217, 170, 203;
     color-scheme: dark;
@@ -60,7 +60,7 @@
   --r-dot-a: #ffffff; --r-dot-b: #3fcf95; --r-dot-c: #5a9cf0;
   --r-face: #eafaf3; --r-light: #ffffff; --r-mid: #cdeedf; --r-shadow: #82bfa8; --r-dark: #1d5446;
   --r-ink: #0e3a31; --r-dim: #3d6c60; --r-mute: #79a497;
-  --r-title-a: #19a974; --r-title-b: #3b78e7; --r-title-ink: #ffffff;
+  --r-title-a: #12885c; --r-title-b: #3b78e7; --r-title-ink: #ffffff;
   --r-sel: #0f8060; --r-sel-ink: #ffffff; --r-field: #ffffff; --r-accent: #0f7d5a; --r-accent-hi: #6fdfb2; --r-warn: #c4223d;
   --r-drop: rgba(29, 84, 70, 0.32);
   --spark: #ffffff; --fg-rgb: 14, 58, 49; --dim-rgb: 61, 108, 96;
@@ -71,7 +71,7 @@
   --r-dot-a: #d6fff0; --r-dot-b: #2fd08e; --r-dot-c: #4f8ff0;
   --r-face: #133130; --r-light: #2f6b62; --r-mid: #1c4642; --r-shadow: #07181a; --r-dark: #020809;
   --r-ink: #dcfff2; --r-dim: #98cfbe; --r-mute: #6f9f92;
-  --r-title-a: #12a56c; --r-title-b: #2a5bd4; --r-title-ink: #ffffff;
+  --r-title-a: #0f8658; --r-title-b: #2a5bd4; --r-title-ink: #ffffff;
   --r-sel: #108a60; --r-sel-ink: #ffffff; --r-field: #0a1c1c; --r-accent: #0e7f57; --r-accent-hi: #6fe3b4; --r-warn: #ff6f8a;
   --r-drop: rgba(0, 0, 0, 0.45);
   --spark: #dcfff2; --fg-rgb: 220, 255, 242; --dim-rgb: 152, 207, 190;
@@ -83,7 +83,7 @@
     --r-dot-a: #d6fff0; --r-dot-b: #2fd08e; --r-dot-c: #4f8ff0;
     --r-face: #133130; --r-light: #2f6b62; --r-mid: #1c4642; --r-shadow: #07181a; --r-dark: #020809;
     --r-ink: #dcfff2; --r-dim: #98cfbe; --r-mute: #6f9f92;
-    --r-title-a: #12a56c; --r-title-b: #2a5bd4; --r-title-ink: #ffffff;
+    --r-title-a: #0f8658; --r-title-b: #2a5bd4; --r-title-ink: #ffffff;
     --r-sel: #108a60; --r-sel-ink: #ffffff; --r-field: #0a1c1c; --r-accent: #0e7f57; --r-accent-hi: #6fe3b4; --r-warn: #ff6f8a;
     --r-drop: rgba(0, 0, 0, 0.45);
     --spark: #dcfff2; --fg-rgb: 220, 255, 242; --dim-rgb: 152, 207, 190;
@@ -259,7 +259,6 @@ canvas.desk { position: fixed; left: 0; top: 0; z-index: 0; image-rendering: pix
   font: 400 15px/1 var(--r-font);
 }
 [data-look='retro'] input:focus { box-shadow: var(--r-sunken), 0 0 0 1px var(--r-sel); }
-[data-look='retro'] input::placeholder { color: var(--r-mute); }
 [data-look='retro'] input:-webkit-autofill { -webkit-text-fill-color: var(--r-ink); box-shadow: var(--r-sunken), 0 0 0 100px var(--r-field) inset; }
 [data-look='retro'] .field > label { font: 400 13px/30px var(--r-font); color: var(--r-dim); }
 [data-look='retro'] .field > .control .note { font: 400 13px/1.25 var(--r-font); color: var(--r-dim); }

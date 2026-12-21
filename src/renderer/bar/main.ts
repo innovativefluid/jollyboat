@@ -208,6 +208,12 @@ const initials = (name: string) =>
     .join('') || '?';
 
 let tabList: TTab[] = [];
+// the servers' logos, by tab: they come once, apart from the state
+const logos = new Map<string, string>();
+window.shell.onBarLogos((list) => {
+  for (const { id, logo } of list) logos.set(id, logo);
+  renderTabs(tabList);
+});
 const at = (el: Element) => {
   const r = el.getBoundingClientRect();
   return { x: Math.round(r.left), y: Math.round(r.bottom) };
@@ -240,9 +246,14 @@ const renderTabs = (list: TTab[]) => {
     el.classList.toggle('fill', tab.active);
     el.classList.toggle('off', tab.loading || tab.connection === 'disconnected' || tab.connection === 'signed-out');
     const ico = el.querySelector<HTMLElement>('.ico')!;
-    if (tab.logo) {
-      const img = ico.querySelector('img');
-      if (img?.getAttribute('src') !== tab.logo) ico.innerHTML = `<img alt="" src="${tab.logo}">`;
+    const logo = tab.away ? undefined : logos.get(tab.id);
+    if (logo) {
+      if (ico.querySelector('img')?.getAttribute('src') !== logo) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = logo;
+        ico.replaceChildren(img);
+      }
     } else if (ico.textContent !== initials(tab.name) || ico.querySelector('img')) ico.textContent = initials(tab.name);
     el.querySelector('.tname')!.textContent = tab.name;
     const mark = el.querySelector<HTMLElement>('.mark')!;

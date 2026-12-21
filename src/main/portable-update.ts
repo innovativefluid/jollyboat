@@ -11,6 +11,11 @@
 // away. That happens on every quit while an update waits; "click to install" also starts the new
 // version. A release without latest-portable.json (before 0.4.5) keeps the old notice.
 //
+// Only a file this app downloaded and checked itself is swapped in: its version and sha512 are kept
+// in the data folder, and the script compares them once more right before the swap. A
+// <name>.update that came from anywhere else (portable copies live in download folders, where any
+// site can drop a file) is not ours and goes.
+//
 // The script is started through WMI (Win32_Process.Create), not as a child of the app: a child
 // would go down with the app and its launcher (CI showed a detached child never getting to run),
 // a process WMI creates belongs to nobody of ours. Quitting waits the moment that takes.
@@ -18,7 +23,7 @@
 import { app, net } from 'electron';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { log } from './log';
 
@@ -37,8 +42,9 @@ export const cleanPortableLeftovers = () => {
   const dir = dirname(exe);
   const name = basename(exe);
   try {
+    const waiting = pendingHash(exe) !== null;
     for (const f of readdirSync(dir)) {
-      const leftover = f === `${name}.old` || f === `${name}.download` || (f.startsWith(`${name}.old.`) && /^\d+$/.test(f.slice(name.length + 5)));
+      const leftover = (f === `${name}.update` && !waiting) || f === `${name}.old` || f === `${name}.download` || (f.startsWith(`${name}.old.`) && /^\d+$/.test(f.slice(name.length + 5)));
       if (leftover) {
         try {
           rmSync(join(dir, f), { force: true });
@@ -56,10 +62,36 @@ export const cleanPortableLeftovers = () => {
 /** the new exe, checked, waiting for the app to quit */
 export const pendingFile = (exe: string) => `${exe}.update`;
 
+const recordFile = () => join(app.getPath('userData'), 'update-pending.json');
+
+/** notes the waiting file as ours: called once it is there and checked */
+export const recordPending = async (exe: string, version: string, sha512?: string) => {
+  const hash = sha512 ?? (await fileHash(pendingFile(exe)));
+  writeFileSync(recordFile(), JSON.stringify({ file: basename(pendingFile(exe)), version, sha512: hash }));
+};
+
+const fileHash = (file: string) =>
+  new Promise<string>((resolve, reject) => {
+    const hash = createHash('sha512');
+    createReadStream(file).on('data', (d) => hash.update(d)).on('error', reject).on('end', () => resolve(hash.digest('hex')));
+  });
+
+/** the sha512 (hex) of the update that waits, or null when none of ours does */
+const pendingHash = (exe: string): string | null => {
+  try {
+    const r = JSON.parse(readFileSync(recordFile(), 'utf8')) as { file?: unknown; sha512?: unknown };
+    return existsSync(pendingFile(exe)) && r.file === basename(pendingFile(exe)) && typeof r.sha512 === 'string' && /^[0-9a-f]{128}$/.test(r.sha512) ? r.sha512 : null;
+  } catch {
+    return null;
+  }
+};
+
 /** the swap, run after the app quits: waits (up to a minute) until the launcher lets go of the
  *  exe, puts it aside, moves the update into its place, clears the old one away; and with
  *  `start`, starts the new version */
 export const swapAfterQuit = (exe: string, start: boolean): Promise<string> => {
+  const hash = pendingHash(exe);
+  if (!hash) return Promise.resolve('failed: no update of ours waiting');
   const q = (p: string) => `'${p.replace(/'/g, "''")}'`;
   const name = basename(exe);
   // (a script file, not a -Command line: powershell takes a file as it is)
@@ -71,6 +103,8 @@ export const swapAfterQuit = (exe: string, start: boolean): Promise<string> => {
     'function Say($m) { Add-Content -LiteralPath $log -Value "$(Get-Date -Format o) $m" }',
     "Say 'waiting for the exe'",
     "if (-not (Test-Path -LiteralPath $upd)) { Say 'no update waiting'; exit }",
+    // (read once more from the disk: the file has been lying next to the exe since)
+    `if ((Get-FileHash -LiteralPath $upd -Algorithm SHA512).Hash -ne '${hash}') { Say 'the waiting file is not the one that was checked: removed'; Remove-Item -LiteralPath $upd -Force; exit }`,
     '$moved = $false',
     'for ($i = 0; $i -lt 120; $i++) {',
     '  try {',
@@ -142,9 +176,11 @@ export const downloadPortable = async (version: string, file: { name: string; si
     }
     await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
     if (size !== file.size) throw new Error('download is incomplete');
-    if (hash.digest('base64') !== file.sha512) throw new Error('download does not match its checksum');
+    const digest = hash.digest();
+    if (digest.toString('base64') !== file.sha512) throw new Error('download does not match its checksum');
     rmSync(pendingFile(exe), { force: true });
     renameSync(part, pendingFile(exe));
+    await recordPending(exe, version, digest.toString('hex'));
     log('portable-update', 'ready', version);
   } catch (err) {
     out.destroy();
@@ -162,7 +198,7 @@ export const swapOnQuit = () => {
   const exe = portableFile();
   if (!exe) return;
   app.on('will-quit', (e) => {
-    if (swapStarted || !existsSync(pendingFile(exe))) return;
+    if (swapStarted || !pendingHash(exe)) return;
     swapStarted = true;
     e.preventDefault();
     void swapAfterQuit(exe, false).finally(() => app.quit());
@@ -172,7 +208,7 @@ export const swapOnQuit = () => {
 /** "click to install": quit, and the swap starts the new version */
 export const restartPortable = () => {
   const exe = portableFile();
-  if (!exe || !existsSync(pendingFile(exe))) return;
+  if (!exe || !pendingHash(exe)) return;
   swapStarted = true;
   void swapAfterQuit(exe, true).finally(() => app.quit());
 };

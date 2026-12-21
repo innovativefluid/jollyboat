@@ -10,6 +10,8 @@
 import { ipcMain, nativeImage, Notification, session, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { clearDesktopHotkeys, hotkeyCapabilities, setDesktopHotkeys } from './hotkeys/bridge';
 import { log } from './log';
+import { imageSize, readCapped } from './fetch-safe';
+import { originOf } from './paths';
 import { findServerByUrl } from './settings';
 
 const DESKTOP_BRIDGE_VERSION = 1;
@@ -27,30 +29,34 @@ type THandlers = {
   clicked: (wc: WebContents) => void;
   listVisible: () => boolean;
   toggleList: () => void;
-  openSettings: () => void;
+  openSettings: (wc: WebContents) => void;
 };
 
 /** a call from a saved server's page in desktop mode */
 const allowed = (event: IpcMainEvent | IpcMainInvokeEvent) => !!findServerByUrl(event.senderFrame?.url ?? '');
 
 const MAX_ICON = 2 * 1024 * 1024;
-const DATA_ICON = /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i;
+const MAX_ICON_SIDE = 2048;
+const DATA_ICON = /^data:image\/(?:png|jpeg);base64,([a-z0-9+/=]+)$/i;
 
-const loadIcon = async (icon: unknown) => {
+// (a picture that says it is larger than that is not decoded: see fetch-safe.ts)
+const iconFrom = (buf: Buffer | null) => {
+  const size = buf && imageSize(buf);
+  if (!size || size.width < 1 || size.height < 1 || size.width > MAX_ICON_SIDE || size.height > MAX_ICON_SIDE) return undefined;
+  const img = nativeImage.createFromBuffer(buf);
+  return img.isEmpty() ? undefined : img;
+};
+
+/** a notification's picture: in the call itself, or a file of the page's own server */
+const loadIcon = async (icon: unknown, page: string) => {
   if (typeof icon !== 'string' || icon.length > 700_000) return undefined;
-  if (DATA_ICON.test(icon)) {
-    const img = nativeImage.createFromDataURL(icon);
-    return img.isEmpty() ? undefined : img;
-  }
-  if (!/^https?:\/\//i.test(icon)) return undefined;
+  const data = DATA_ICON.exec(icon);
+  if (data) return iconFrom(Buffer.from(data[1]!, 'base64'));
+  if (!/^https?:\/\//i.test(icon) || originOf(icon) !== originOf(page)) return undefined;
   try {
     // the app's session: a server behind a proxy login gets its login along
     const res = await session.defaultSession.fetch(icon, { signal: AbortSignal.timeout(2000) });
-    if (!res.ok || Number(res.headers.get('content-length') ?? 0) > MAX_ICON) return undefined;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > MAX_ICON) return undefined;
-    const img = nativeImage.createFromBuffer(buf);
-    return img.isEmpty() ? undefined : img;
+    return res.ok ? iconFrom(await readCapped(res, MAX_ICON)) : undefined;
   } catch {
     return undefined;
   }
@@ -90,7 +96,9 @@ const pickTarget = (raw: unknown): TTarget | undefined => {
 const hooked = new Set<number>();
 
 // shown notifications are kept until clicked or closed (else they can be collected and lose their click)
+// (the newest ones: a page that sends hundreds nobody closes does not fill the memory)
 const shown = new Set<Notification>();
+const MAX_SHOWN = 50;
 
 export const installDesktopBridge = (h: THandlers) => {
   ipcMain.on('desktop:unread', (event, state: unknown) => {
@@ -110,6 +118,7 @@ export const installDesktopBridge = (h: THandlers) => {
   ipcMain.on('desktop:notify', async (event, raw: unknown) => {
     if (!allowed(event)) return;
     const sender = event.sender;
+    const from = event.senderFrame?.url ?? '';
     h.notified(sender);
     if (!Notification.isSupported()) return;
     const n = (raw ?? {}) as Record<string, unknown>;
@@ -117,7 +126,7 @@ export const installDesktopBridge = (h: THandlers) => {
     const note = new Notification({
       title: cut(n.title, 200),
       body: cut(n.body, 1000),
-      icon: await loadIcon(n.icon),
+      icon: await loadIcon(n.icon, from),
       // sharkord plays its own sound
       silent: true
     });
@@ -131,6 +140,7 @@ export const installDesktopBridge = (h: THandlers) => {
     });
     note.on('close', release);
     shown.add(note);
+    if (shown.size > MAX_SHOWN) shown.delete(shown.values().next().value!);
     note.show();
     log('desktop', `notification${target ? ` (${target.type})` : ''}`);
   });
@@ -151,6 +161,7 @@ export const installDesktopBridge = (h: THandlers) => {
     }
     return setDesktopHotkeys(
       wc.id,
+      server.url,
       server.id,
       bindings,
       (actionId, phase) => !wc.isDestroyed() && wc.send('desktop:hotkey', actionId, phase),
@@ -164,7 +175,7 @@ export const installDesktopBridge = (h: THandlers) => {
     if (allowed(event)) h.toggleList();
   });
   ipcMain.handle('desktop:settings', (event) => {
-    if (allowed(event)) h.openSettings();
+    if (allowed(event)) h.openSettings(event.sender);
   });
   // the screen share's system audio: the page's getDisplayMedia already carries it where the
   // system can (pipewire, windows and mac loopback, see preload/index.ts), so there is nothing

@@ -108,7 +108,9 @@ export const importShared = (doc: TShared) => {
       url: s.url,
       basicAuth: s.basicAuth
         ? { username: s.basicAuth.username, password: s.basicAuth.password ?? '' } // empty keeps a stored one
-        : null,
+        : current?.basicAuth
+          ? { username: current.basicAuth.username, password: '' } // a code without one leaves ours alone
+          : null,
       ...(s.invite ? { invite: s.invite } : {})
     };
 

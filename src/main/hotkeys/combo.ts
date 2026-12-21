@@ -72,6 +72,13 @@ export const parseCombo = (combo: string): TCombo => {
   return { mods, key };
 };
 
+/** a key that types: a letter, digit or sign, space and the like, without ctrl, alt or meta */
+export const isTypingCombo = (combo: string) => {
+  const c = parseCombo(combo);
+  if ('error' in c || c.mods.ctrl || c.mods.alt || c.mods.meta) return false;
+  return /^(Key[A-Z]|Digit\d|Numpad.*|Space|Enter|Tab|Backspace|Delete|Minus|Equal|Bracket(Left|Right)|Semicolon|Quote|Backquote|Backslash|Comma|Period|Slash|Intl.*)$/.test(c.key);
+};
+
 export const isModifierCode = (code: string) => MODIFIER_CODES.has(code);
 
 export const comboToAccelerator = (combo: string): { accelerator: string } | { error: string } => {

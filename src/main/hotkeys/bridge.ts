@@ -18,7 +18,9 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { BRIDGE_PORT, type TBridgeStatus } from '../../shared/types';
 import { findServerByUrl } from '../settings';
 import { log } from '../log';
+import { originOf } from '../paths';
 import { t } from '../lang';
+import { isTypingCombo } from './combo';
 import { createKeySource, type TKeySource } from './sources';
 
 const PROTOCOL_VERSION = 1;
@@ -35,6 +37,8 @@ type TClient = {
   key?: number;
   /** the page's origin (websocket clients) */
   origin?: string;
+  /** the saved server it belongs to (its address): what the typing keys are counted by */
+  owner: string;
   serverId: string;
   serverName: string;
   bindings: TBinding[];
@@ -105,7 +109,7 @@ const fire = (combo: string, phase: 'down' | 'up') => {
   if (!target || !clients.has(target)) {
     let best = -Infinity;
     for (const client of clients) {
-      if (!client.bindings.some((b) => b.combo === combo)) continue;
+      if (!client.bindings.some((b) => b.combo === combo) || refused.get(client)?.has(combo)) continue;
       const score = rank(client);
       if (score > best) {
         best = score;
@@ -119,6 +123,28 @@ const fire = (combo: string, phase: 'down' | 'up') => {
   for (const binding of target.bindings) if (binding.combo === combo) target.fire(binding.id, phase);
 };
 
+// a page hears its keys wherever you are typing. a push-to-talk on a bare letter is fine, half the
+// alphabet would be a record of what you type in other programs: of the keys that type (without
+// ctrl, alt or meta) each server gets the first few, over all of its pages and connections
+const MAX_TYPING_KEYS = 4;
+const TOO_MANY = 'too many keys without ctrl or alt';
+const overTyped = () => {
+  const used = new Map<string, Set<string>>();
+  const over = new Map<TClient, Set<string>>();
+  for (const c of clients) {
+    const owner = c.owner;
+    const set = used.get(owner) ?? new Set<string>();
+    used.set(owner, set);
+    for (const { combo } of c.bindings) {
+      if (!isTypingCombo(combo) || set.has(combo)) continue;
+      if (set.size < MAX_TYPING_KEYS) set.add(combo);
+      else over.set(c, (over.get(c) ?? new Set()).add(combo));
+    }
+  }
+  return over;
+};
+let refused = new Map<TClient, Set<string>>();
+
 // every client's bindings go to the key source in one list; several servers may bind the same
 // combo, an event then goes to each of them
 let applying = 0;
@@ -128,13 +154,20 @@ const rebuildShortcuts = async () => {
   // (desktop clients hear about their failed keys every round: the list is the whole of them)
   // the description shows up in the desktop's shortcut dialog (linux): a page's own action
   // ids are cut short there
-  const list = [...clients].flatMap((c) => c.bindings.map((b) => ({ combo: b.combo, description: describe(b.id) })));
+  refused = overTyped();
+  const list = [...clients].flatMap((c) => c.bindings.filter((b) => !refused.get(c)?.has(b.combo)).map((b) => ({ combo: b.combo, description: describe(b.id) })));
   const failed = await keys.apply(list);
   if (round !== applying) return; // a newer list is on its way
 
   for (const client of clients) {
-    client.failed(client.bindings.flatMap((b) => (failed.has(b.combo) ? [{ id: b.id, reason: failed.get(b.combo)! }] : [])));
+    client.failed(
+      client.bindings.flatMap((b) => {
+        const reason = refused.get(client)?.has(b.combo) ? TOO_MANY : failed.get(b.combo);
+        return reason ? [{ id: b.id, reason }] : [];
+      })
+    );
   }
+  if (refused.size) log('hotkeys', TOO_MANY);
   if (failed.size) log('hotkeys', `${failed.size} key(s) not registered: ${[...new Set(failed.values())].join(', ')}`);
 };
 
@@ -149,6 +182,9 @@ const handleConnection = (ws: WebSocket, req: { headers: { origin?: string } }) 
     } catch {
       return;
     }
+
+    // (json, but not a message: null, a number)
+    if (!msg || typeof msg !== 'object') return;
 
     if (msg.type === 'hello') {
       if (msg.v !== PROTOCOL_VERSION || msg.token !== getBridgeToken() || typeof msg.serverId !== 'string') {
@@ -168,6 +204,7 @@ const handleConnection = (ws: WebSocket, req: { headers: { origin?: string } }) 
       client = {
         ws,
         origin: req.headers.origin,
+        owner: originOf(req.headers.origin ?? '') ?? '',
         serverId: msg.serverId,
         serverName: String(msg.serverName ?? ''),
         bindings: [],
@@ -254,6 +291,7 @@ const pickBindings = (list: unknown[], id: (b: Record<string, unknown>) => unkno
  * that did not register; later changes reach it through onErrors */
 export const setDesktopHotkeys = async (
   key: number,
+  owner: string,
   serverId: string,
   raw: unknown,
   onKey: (actionId: string, phase: 'down' | 'up') => void,
@@ -268,6 +306,7 @@ export const setDesktopHotkeys = async (
   let last: { actionId: string; reason: TDesktopHotkeyReason }[] = [];
   const client: TClient = {
     key,
+    owner,
     serverId,
     serverName: '',
     bindings,

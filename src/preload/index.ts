@@ -3,7 +3,7 @@
 // screen-share audio and quality, voice state for the tray, notification handling). The main
 // process decides which kind of page this is from the frame URL.
 
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
 import { ALL_PALETTES, LOOKS, type TLook, type TPalette } from '../shared/types';
 import type { TBarState, TOverlayState, TPickerResult, TServerInput, TSettings, TUpdateStatus, TVoiceMember, TVoiceReport } from '../shared/types';
 import { startPageWater } from './water';
@@ -11,6 +11,7 @@ import { startPageSky } from './sky';
 import { startPageXmas } from './christmas';
 import { startSaveButtons } from './save-buttons';
 import { exposeDesktopBridge } from './desktop-bridge';
+import { patchPage, type TPageApp } from './page-patch';
 import { createT } from '../shared/i18n';
 
 type TBootstrap = {
@@ -122,6 +123,9 @@ if (boot.ownPage) {
       windowFocused: hasFocus,
       onBarState: (cb: (state: TBarState) => void) => {
         ipcRenderer.on('bar:state', (_e, state) => cb(state));
+      },
+      onBarLogos: (cb: (logos: { id: string; logo: string }[]) => void) => {
+        ipcRenderer.on('bar:logos', (_e, logos) => cb(logos));
       }
     },
     prompt: {
@@ -136,13 +140,9 @@ if (boot.ownPage) {
     }
   };
   contextBridge.exposeInMainWorld('shell', { ...common, ...(boot.ownPage ? byPage[boot.ownPage] : {}) });
-} else {
-  contextBridge.exposeInMainWorld('jollyboat', {
-    platform: boot.platform,
-    version: boot.version,
-    // saved servers only (main checks the frame again): pipewire screen-share audio steps
-    ...(boot.isSavedServer ? { screenAudio: (step: string) => ipcRenderer.invoke('server:screen-audio', step) } : {})
-  });
+} else if (boot.isSavedServer) {
+  // (for plugins; not on whatever else a login may lead through)
+  contextBridge.exposeInMainWorld('jollyboat', { platform: boot.platform, version: boot.version });
 }
 
 if (boot.isSavedServer) {
@@ -397,189 +397,29 @@ if (boot.isSavedServer) {
     }, 2000);
   }
 
-  // --- main-world patches: getDisplayMedia (screen-share audio) and Notification ----------------
+  // --- the page's own world: getDisplayMedia (screen-share audio) and Notification ----------------
   // screen quality (resolution, fps, bitrate, codec) stays Sharkord's own setting
-  const screenAudio = JSON.stringify(boot.screenAudio);
-  // messages from the injected script carry a nonce that lives in its closure; page scripts
-  // cannot read it, so they cannot forge notifications, focus requests or log lines
-  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-
-  webFrame.executeJavaScript(`(() => {
-    const md = navigator.mediaDevices;
-    const cfg = ${screenAudio};
-    const shell = window.jollyboat;
-    const nonce = ${JSON.stringify(nonce)};
-    const tell = (kind, extra) => { try { window.postMessage({ __jollyboat: kind, nonce, ...(extra || {}) }, '*'); } catch {} };
-    const warn = (text, err) => {
-      console.warn('[jollyboat] ' + text, err || '');
-      tell('log', { text: text + (err ? ' | ' + (err.name || '') + ' ' + (err.message || '') : '') });
-    };
-
-    // pipewire: the page gets a video-only capture plus the virtual mic that carries every app's
-    // sound except ours; the link is undone when the share stops
-    // the share's own sound: after a capture without any, main says where it comes from
-    const attachSound = async (stream) => {
-      const how = await shell.screenAudio('start');
-      if (how === 'pcm') return attachPcm(stream);
-      if (how) return attachPipeWire(stream);
-    };
-
-    // sharkord stops shares with track.stop(), which fires no 'ended'; catch both ways
-    const onStop = (stream, end) => {
-      for (const t of stream.getTracks()) {
-        const stop = t.stop.bind(t);
-        t.stop = () => { stop(); end(); };
-        t.addEventListener('ended', end, { once: true });
-      }
-    };
-
-    // one app's sound (windows): main sends its pcm (48 khz stereo s16) and a track is made of it
-    const attachPcm = (stream) => {
-      if (typeof MediaStreamTrackGenerator !== 'function' || typeof AudioData !== 'function') {
-        shell.screenAudio('stop');
-        warn('no MediaStreamTrackGenerator: the app sound cannot be shared');
-        return;
-      }
-      const track = new MediaStreamTrackGenerator({ kind: 'audio' });
-      const writer = track.writable.getWriter();
-      let at = 0;
-      const onPcm = (e) => {
-        if (e.source !== window || !e.data || e.data.__jollyboatPcm !== nonce) return;
-        const buf = e.data.buf;
-        const frames = (buf && buf.byteLength / 4) | 0;
-        if (!frames) return;
-        // nothing reads the track yet (or it lags): dropped, not piled up
-        if (writer.desiredSize !== null && writer.desiredSize <= 0) { at += Math.round(frames * 1e6 / 48000); return; }
-        try {
-          writer.write(new AudioData({ format: 's16', sampleRate: 48000, numberOfFrames: frames, numberOfChannels: 2, timestamp: at, data: buf })).catch(() => {});
-        } catch (err) {
-          warn('app sound frame', err);
-        }
-        at += Math.round(frames * 1e6 / 48000);
-      };
-      window.addEventListener('message', onPcm);
-      stream.addTrack(track);
-      let done = false;
-      onStop(stream, () => {
-        if (done) return;
-        done = true;
-        window.removeEventListener('message', onPcm);
-        try { writer.close().catch(() => {}); } catch {}
-        try { track.stop(); } catch {}
-        shell.screenAudio('stop');
-      });
-    };
-
-    const attachPipeWire = async (stream) => {
-      let device;
-      for (let i = 0; i < 25 && !device; i++) {
-        device = (await md.enumerateDevices()).find((d) => d.kind === 'audioinput' && d.label.toLowerCase().includes(cfg.virtualMic));
-        if (!device) await new Promise((r) => setTimeout(r, 100));
-      }
-      if (!device) { shell.screenAudio('stop'); warn('the pipewire share source did not appear'); return; }
-      const audio = await md.getUserMedia({ audio: {
-        deviceId: { exact: device.deviceId },
-        echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-        channelCount: 2, sampleRate: 48000
-      } });
-      const track = audio.getAudioTracks()[0];
-      if (!track) { shell.screenAudio('stop'); return; }
-      stream.addTrack(track);
-      shell.screenAudio('unmute');
-
-      let done = false;
-      onStop(stream, () => { if (done) return; done = true; try { track.stop(); } catch {} shell.screenAudio('stop'); });
-    };
-
-    if (md && !md.__jollyboatPatched) {
-      md.__jollyboatPatched = true;
-      const original = md.getDisplayMedia.bind(md);
-
-      md.getDisplayMedia = async (constraints) => {
-        const c = { ...(constraints || {}) };
-        const wantsAudio = !!c.audio;
-
-        // windows before 22H2 cannot open the own-audio-excluding loopback
-        if (cfg && cfg.dropRestrict && c.audio && typeof c.audio === 'object') {
-          const { restrictOwnAudio, suppressLocalAudioPlayback, ...rest } = c.audio;
-          c.audio = rest;
-        }
-
-        // pipewire: the request still says it wants sound (the picker then offers its sound
-        // menu); the capture comes back video-only and the sound is attached from the virtual mic
-        if (cfg && cfg.pipewire && wantsAudio) {
-          const stream = await original(c);
-          if (!stream.getAudioTracks().length) {
-            try { await attachSound(stream); } catch (err) { shell.screenAudio('stop'); warn('share sound failed', err); }
-          }
-          return stream;
-        }
-
-        try {
-          const stream = await original(c);
-          // a sound picked in the picker that chromium does not capture itself (one app's)
-          if (wantsAudio && !stream.getAudioTracks().length) {
-            try { await attachSound(stream); } catch (err) { shell.screenAudio('stop'); warn('share sound failed', err); }
-          }
-          return stream;
-        } catch (err) {
-          // a loopback device that cannot open must not cost the whole share: first without the
-          // own-audio exclusion (some systems cannot do it), then without audio at all
-          if (!wantsAudio || !err || err.name === 'NotAllowedError' || err.name === 'AbortError') throw err;
-          if (c.audio && typeof c.audio === 'object' && 'restrictOwnAudio' in c.audio) {
-            const { restrictOwnAudio, suppressLocalAudioPlayback, ...rest } = c.audio;
-            try {
-              warn('share audio without own-audio exclusion', err);
-              return await original({ ...c, audio: Object.keys(rest).length ? rest : true });
-            } catch (again) {
-              err = again;
-            }
-          }
-          warn('share with audio failed, sharing without audio', err);
-          return original({ ...c, audio: false });
-        }
-      };
-    }
-
-    // notifications: tell the shell about each one (tray marker) and bring the window up on click
-    const Orig = window.Notification;
-    if (Orig && !Orig.__jollyboatPatched) {
-      const Wrapped = function (title, options) {
-        const n = new Orig(title, options);
-        tell('notification');
-        n.addEventListener('click', () => {
-          tell('notification-click');
-        });
-        return n;
-      };
-      Wrapped.prototype = Orig.prototype;
-      Wrapped.__jollyboatPatched = true;
-      Object.defineProperty(Wrapped, 'permission', { get: () => Orig.permission });
-      Object.defineProperty(Wrapped, 'maxActions', { get: () => Orig.maxActions });
-      Wrapped.requestPermission = (...args) => Orig.requestPermission(...args);
-      window.Notification = Wrapped;
-    }
-  })();`);
-
-  // one app's sound for a share (windows): the chunks go on to the page's track (attachPcm)
+  const pcm = new Set<(chunk: Uint8Array) => void>();
   ipcRenderer.on('share:pcm', (_e, chunk: Uint8Array) => {
-    if (!(chunk instanceof Uint8Array) || !chunk.byteLength) return;
-    const buf = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength);
-    window.postMessage({ __jollyboatPcm: nonce, buf }, '*', [buf]);
+    if (chunk instanceof Uint8Array && chunk.byteLength) for (const cb of pcm) cb(chunk);
   });
-
   let lastClick = 0;
-  window.addEventListener('message', (e) => {
-    if (e.source !== window || !e.data || typeof e.data !== 'object') return;
-    const data = e.data as { __jollyboat?: string; nonce?: string; text?: unknown };
-    if (data.nonce !== nonce) return;
-    if (data.__jollyboat === 'notification') ipcRenderer.send('server:notification');
-    if (data.__jollyboat === 'log') ipcRenderer.send('server:log', String(data.text ?? '').slice(0, 500));
-    if (data.__jollyboat === 'notification-click' && Date.now() - lastClick > 2000) {
+  const pageApp: TPageApp = {
+    audio: boot.screenAudio,
+    screenAudio: (step) => ipcRenderer.invoke('server:screen-audio', step),
+    onPcm: (cb) => {
+      pcm.add(cb);
+      return () => void pcm.delete(cb);
+    },
+    notified: () => ipcRenderer.send('server:notification'),
+    clicked: () => {
+      if (Date.now() - lastClick < 2000) return;
       lastClick = Date.now();
       ipcRenderer.send('server:notification-click');
-    }
-  });
+    },
+    log: (text) => ipcRenderer.send('server:log', String(text).slice(0, 500))
+  };
+  contextBridge.executeInMainWorld({ func: patchPage, args: [pageApp] });
 
   // --- voice state for the tray: read from Sharkord's own controls ----------------------------
   // the mic and deafen buttons sit next to the user-settings trigger; lucide icons carry stable
@@ -654,27 +494,22 @@ if (boot.isSavedServer) {
       inVoice,
       micMuted,
       deafened: !!bar?.querySelector('svg.lucide-headphone-off'),
-      speaking: inVoice && !micMuted && !!bar && ownSpeaking(bar),
+      // (our row in the voice channel says it; without one, the page is searched for our ring)
+      speaking: inVoice && !micMuted && !!bar && (room?.members.find((m) => m.self)?.speaking ?? ownSpeaking(bar)),
       channel: room?.channel ?? '',
       members: room?.members ?? [],
       streams: inVoice ? playingStreams() : 0
     };
   };
 
-  // a view sharkord renders anew brings its fixed "dark" back: put right once per frame at most
-  let schemeQueued = false;
-  const scheduleScheme = () => {
-    if (schemeQueued) return;
-    schemeQueued = true;
-    requestAnimationFrame(() => {
-      schemeQueued = false;
-      enforceScheme();
-    });
-  };
-
+  // fifteen times a second at most: every message and every ring sets it off, and on a big server
+  // each look goes over the whole page
+  const REPORT_MS = 66;
   let scheduled = false;
+  let reportedAt = 0;
   const report = () => {
     scheduled = false;
+    reportedAt = performance.now();
     const state = readVoice();
     const key = JSON.stringify(state);
     if (key === last) return;
@@ -685,7 +520,9 @@ if (boot.isSavedServer) {
   const schedule = () => {
     if (scheduled) return;
     scheduled = true;
+    const wait = REPORT_MS - (performance.now() - reportedAt);
     if (document.hidden) setTimeout(report, 100);
+    else if (wait > 0) setTimeout(report, wait);
     else requestAnimationFrame(report);
   };
 
@@ -710,6 +547,19 @@ if (boot.isSavedServer) {
       root.classList.add(want);
     }
     for (const el of Array.from(document.querySelectorAll(`body .${other}`))) el.classList.replace(other, want);
+  };
+  // a view sharkord renders anew brings its fixed "dark" back: put right as it comes in, before the
+  // browser has looked at it (a frame later its panels would fade over from the wrong colours)
+  const enforceOn = (records: MutationRecord[]) => {
+    const want = resolvedScheme();
+    const other = want === 'dark' ? 'light' : 'dark';
+    for (const { addedNodes } of records) {
+      for (const node of Array.from(addedNodes)) {
+        if (!(node instanceof Element)) continue;
+        if (node.classList.contains(other)) node.classList.replace(other, want);
+        if (node.firstElementChild) for (const el of Array.from(node.getElementsByClassName(other))) el.classList.replace(other, want);
+      }
+    }
   };
   systemDark.addEventListener('change', () => colorMode === 'auto' && enforceScheme());
   ipcRenderer.on('shell:color-mode', (_e, mode: 'auto' | 'dark' | 'light') => {
@@ -739,12 +589,21 @@ if (boot.isSavedServer) {
   // rests at a frame a second, so the game gets the gpu; it comes back when the mark goes. only
   // this page: the bar above keeps its water
   const PLAYING = 'data-jollyplay-playing';
-  const playing = () => document.documentElement?.hasAttribute(PLAYING) ?? false;
+  // ...and while the window is put away (minimized, in the tray): in a call this page runs on at
+  // full speed there, and nobody sees the water
+  let away = false;
+  const resting = () => away || (document.documentElement?.hasAttribute(PLAYING) ?? false);
+  const restScenes = () => {
+    pageWater?.rest(resting());
+    pageSky?.rest(resting());
+  };
+  ipcRenderer.on('shell:away', (_e, on: unknown) => {
+    away = on === true;
+    document.documentElement?.toggleAttribute('data-jb-away', away);
+    restScenes();
+  });
   const watchPlaying = () =>
-    new MutationObserver(() => {
-      pageWater?.rest(playing());
-      pageSky?.rest(playing());
-    }).observe(document.documentElement, { attributes: true, attributeFilter: [PLAYING] });
+    new MutationObserver(restScenes).observe(document.documentElement, { attributes: true, attributeFilter: [PLAYING] });
   if (document.documentElement) watchPlaying();
   else window.addEventListener('DOMContentLoaded', watchPlaying, { once: true });
 
@@ -764,7 +623,7 @@ if (boot.isSavedServer) {
     skyAs = on;
     if (on && !pageSky && document.body) {
       pageSky = on === 'sky' ? startPageSky(hasFocus, () => waterPalette) : startPageXmas(hasFocus, () => waterPalette);
-      if (playing()) pageSky?.rest(true);
+      if (resting()) pageSky?.rest(true);
     }
   };
   window.addEventListener('DOMContentLoaded', setSky, { once: true });
@@ -773,7 +632,7 @@ if (boot.isSavedServer) {
     const on = want && shown;
     if (on && !pageWater && document.body) {
       pageWater = startPageWater(boot.softGl, hasFocus, () => waterPalette);
-      if (playing()) pageWater?.rest(true);
+      if (resting()) pageWater?.rest(true);
     }
     if (!on && pageWater) {
       pageWater.stop();
@@ -864,11 +723,11 @@ if (boot.isSavedServer) {
   window.addEventListener('DOMContentLoaded', () => {
     // (a mutation observer runs before the next paint: the server view is hidden in the same
     // frame the settings screen shows)
-    new MutationObserver(() => {
+    new MutationObserver((records) => {
+      enforceOn(records);
       markSettings();
       rescope();
       schedule();
-      scheduleScheme();
     }).observe(document.body, { subtree: true, childList: true });
     markSettings();
     // a stream video starting or stopping is not a mutation
@@ -884,7 +743,9 @@ if (boot.isSavedServer) {
     fixes.id = 'jb-fixes';
     // in a narrow window (sharkord 0.0.34+) the sidebars slide out of view by their own width; the
     // themes' margins would leave a strip of them showing at the edges, so they go a little further
-    fixes.textContent = `[data-slot="dialog-content"][class*="min-w-7xl"] { min-width: min(80rem, calc(100% - 2rem)) !important; }
+    // put away (see shell:away): nothing on the page needs to move
+    fixes.textContent = `html[data-jb-away] *, html[data-jb-away] ::before, html[data-jb-away] ::after { animation-play-state: paused !important; }
+[data-slot="dialog-content"][class*="min-w-7xl"] { min-width: min(80rem, calc(100% - 2rem)) !important; }
 @media (width < 48rem) { html .h-dvh .bg-card.border-r.-translate-x-full { translate: calc(-100% - 40px) 0; } }
 @media (width < 64rem) { html .h-dvh .bg-card.border-l.translate-x-full { translate: calc(100% + 40px) 0; } }`;
     (head ?? document.documentElement).append(fixes);

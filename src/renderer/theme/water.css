@@ -233,7 +233,6 @@ canvas.water { position: fixed; left: 0; top: 0; z-index: 0; }
   border-color: rgba(var(--w-glow), 0.9);
   box-shadow: inset 0 2px 5px rgba(var(--w-shade), calc(var(--w-shade-a) * 0.9)), 0 0 0 3px rgba(var(--w-glow), 0.22), 0 0 12px rgba(var(--w-glow), 0.45);
 }
-[data-look='water'] input::placeholder { color: rgb(var(--w-mute)); }
 [data-look='water'] input:-webkit-autofill { -webkit-text-fill-color: rgb(var(--w-fg)); box-shadow: 0 0 0 100px rgba(var(--w-well), 1) inset; }
 [data-look='water'] .field { grid-template-columns: 96px 1fr; }
 [data-look='water'] .field > label { font: 700 12px/38px var(--w-font); color: rgb(var(--w-dim)); }

@@ -54,6 +54,8 @@ declare global {
       /** the server window's focus (the bar never holds the keyboard itself for long) */
       windowFocused: () => boolean;
       onBarState: (cb: (state: import('../shared/types').TBarState) => void) => void;
+      /** each logo once (a data url), apart from the state */
+      onBarLogos: (cb: (logos: { id: string; logo: string }[]) => void) => void;
       pickerChoose: (result: TPickerResult) => void;
       onOverlayState: (cb: (state: TOverlayState) => void) => void;
       overlayHeight: (h: number) => void;

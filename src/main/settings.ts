@@ -42,8 +42,12 @@ const sanitize = (raw: unknown): TSettings => {
     out.servers = r.servers.flatMap((s): TServerEntry[] => {
       const e = (s ?? {}) as Record<string, unknown>;
       if (typeof e.id !== 'string' || typeof e.url !== 'string') return [];
+      // (an address as the app writes it, http or https: anything else never was a server)
+      let url: string;
       try {
-        new URL(e.url);
+        const u = new URL(e.url);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return [];
+        url = u.origin;
       } catch {
         return [];
       }
@@ -53,8 +57,8 @@ const sanitize = (raw: unknown): TSettings => {
       return [
         {
           id: e.id,
-          url: e.url,
-          name: typeof e.name === 'string' ? e.name : new URL(e.url).host,
+          url,
+          name: typeof e.name === 'string' ? e.name : new URL(url).host,
           ...(auth && typeof auth.username === 'string' && typeof auth.passwordEnc === 'string'
             ? { basicAuth: { username: auth.username, passwordEnc: auth.passwordEnc } }
             : {}),

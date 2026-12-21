@@ -10,11 +10,16 @@ on:
       # the release builds the mac app separately, so a missing macos runner cannot hold it up
       targets: { type: string, default: all, description: 'all | main (windows + linux) | mac' }
 
+# (reading the code is all any of this needs; publishing is release.yml's)
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -27,31 +32,21 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # the helper that records one app's sound for a screen share (native/win-audio), for both
       # architectures; electron-builder puts the matching one next to the app (extraResources)
-      - uses: ilammy/msvc-dev-cmd@v1
-        with: { arch: x64 }
-      - name: Build the app-sound helper (x64)
+      - name: Build the app-sound helper
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force build/win-audio/x64, build/obj-x64 | Out-Null
-          cl /nologo /O2 /EHsc /std:c++17 /W3 /MT /DUNICODE /D_UNICODE native/win-audio/jollyboat-audio.cpp /Fobuild/obj-x64/ /Fe:build/win-audio/x64/jollyboat-audio.exe /link ole32.lib mmdevapi.lib
-          if ($LASTEXITCODE) { throw 'helper build failed' }
+          ./tools/build-win-audio.ps1
           build/win-audio/x64/jollyboat-audio.exe version
+          if ($LASTEXITCODE) { throw 'helper did not run' }
           build/win-audio/x64/jollyboat-audio.exe sessions
           Write-Output "sessions exit $LASTEXITCODE (3 = no audio device on the runner)"
           $global:LASTEXITCODE = 0
-      - uses: ilammy/msvc-dev-cmd@v1
-        with: { arch: amd64_arm64 }
-      - name: Build the app-sound helper (arm64)
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force build/win-audio/arm64, build/obj-arm64 | Out-Null
-          cl /nologo /O2 /EHsc /std:c++17 /W3 /MT /DUNICODE /D_UNICODE native/win-audio/jollyboat-audio.cpp /Fobuild/obj-arm64/ /Fe:build/win-audio/arm64/jollyboat-audio.exe /link ole32.lib mmdevapi.lib
-          if ($LASTEXITCODE) { throw 'helper build failed' }
       - run: npm run dist:win
       # the packaged app starts, renders the setup window and the bar, and exits (see runSmokeTest)
       - name: Smoke test (x64)
@@ -104,6 +99,8 @@ jobs:
           $mainLog = Get-ChildItem (Join-Path $dir 'Jollyboat-data') -Recurse -Filter '*.log' | Where-Object Name -ne 'smoke.log' | Select-Object -First 1
           if ($mainLog) { Write-Output "--- $($mainLog.Name)"; Get-Content $mainLog.FullName -Tail 15 }
           if (Test-Path "$exe.update") { throw 'the update was not swapped in after the quit' }
+          # (a waiting file whose checksum is off is removed instead: that would pass the line above)
+          if (-not (Select-String -Path $swapLog -Pattern 'swapped' -Quiet)) { throw 'the swap script did not swap' }
           if (Test-Path "$exe.old") { throw 'the old exe was not cleared away' }
           if (-not (Test-Path $exe)) { throw 'the exe is gone' }
           # the swapped-in exe starts
@@ -139,6 +136,7 @@ jobs:
     runs-on: windows-11-arm
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: smoke-windows-arm64, path: app }
       - name: Smoke test (arm64)
@@ -163,6 +161,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -225,6 +224,7 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       # downloads from flathub (and now and then apt) stall on the x64 runners without failing.
       # every network call gets a time limit and is killed outright when it runs out (a stalled
       # flatpak ignores the polite signal); the runtimes get three attempts
@@ -309,6 +309,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci

@@ -255,7 +255,6 @@ html input:focus-visible, html textarea:focus-visible, html [data-slot="input"]:
 html input::placeholder, html textarea::placeholder { color: var(--s-mute); }
 html div:has(> [class*="tiptap"][class*="relative"]) { border: 0; border-radius: 0; background: transparent; border-image: var(--k-well); margin: 0 10px 10px; }
 html div:has(> [class*="tiptap"][class*="relative"]):focus-within { border-image: var(--k-well-focus); }
-html .tiptap p.is-editor-empty:first-child::before { color: var(--s-mute); }
 
 /* switches and checks */
 html [data-slot="switch"] { border: 0; border-radius: 0; background: transparent; border-image: var(--k-check); }
@@ -463,5 +462,9 @@ html .animate-bounce { animation-name: s-hop; animation-duration: 0.76s; animati
   html .speaking-effect-medium, html .speaking-effect-high, html button::after { animation: none !important; }
 }
 
+/* the times beside names: sharkord fades its main colour there, which these colours do not carry */
+html .text-primary\/60 { color: var(--muted-foreground); }
+/* the message box's placeholder: half of the quiet colour is not enough on these */
+html .text-muted-foreground\/50 { color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); }
 /* sharkord's charts (server settings, metrics) draw with --chart-1: the theme's own colour */
 html:root { --chart-1: var(--primary); }

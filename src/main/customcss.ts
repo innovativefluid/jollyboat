@@ -1,15 +1,16 @@
 // A theme on the server page (opt-in): the app's own lcd look (resources/themes/lcd.css), the
 // water look (resources/themes/water.css), the retro look (resources/themes/retro.css), the pixel sky
-// (resources/themes/pixelsky.css), christmas (resources/themes/christmas.css) or custom.css next to the settings. Put into the page after every load, and for custom.css
-// again whenever the file changes. `url("jollyboat-font:Name")` in either becomes one of the
+// (resources/themes/pixelsky.css), christmas (resources/themes/christmas.css) or custom.css next to the settings. Put into the page
+// as soon as a new one starts (before its first paint), and for custom.css again whenever the
+// file changes. Only a saved server's own pages get it, not a login page it leads through. `url("jollyboat-font:Name")` in either becomes one of the
 // app's bundled fonts as a data url (Sharkord's own content policy allows those).
 
 import { app, shell, type WebContents } from 'electron';
 import { copyFileSync, existsSync, readdirSync, readFileSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
 import { join } from 'node:path';
 import { log } from './log';
-import { getSettings } from './settings';
-import { PALETTES } from '../shared/types';
+import { findServerByUrl, getSettings } from './settings';
+import { isTinted, PALETTES } from '../shared/types';
 
 const MAX_BYTES = 1024 * 1024;
 const FONTS = ['PixelifySans', 'Fredoka', 'Nunito', 'DotGothic16', 'JollyboatSky', 'JollyboatSkyBold', 'JollyboatSkyDisplay', 'MountainsOfChristmas'];
@@ -51,6 +52,20 @@ const readFile = (path: string) => {
   }
 };
 
+// the app's own themes do not change while it runs: read (and given their fonts) once, the one in
+// use kept
+let ready: { key: string; css: string } | null = null;
+const readyCss = () => {
+  const { theme, palettes } = getSettings();
+  if (theme === 'custom') {
+    const css = themeCss();
+    return css.trim() ? withFonts(css) : '';
+  }
+  const key = `${theme}/${isTinted(theme) ? palettes[theme] : ''}`;
+  if (ready?.key !== key) ready = { key, css: withFonts(themeCss()) };
+  return ready.css;
+};
+
 const themeCss = () => {
   const { theme } = getSettings();
   if (theme === 'jollyboat') return readFile(themePath('lcd'));
@@ -66,7 +81,7 @@ const themeCss = () => {
 
 /** (re)applies the theme to a page; removes it when the setting is off */
 const applyTo = async (wc: WebContents, css: string) => {
-  if (wc.isDestroyed()) return;
+  if (wc.isDestroyed() || !findServerByUrl(wc.getURL())) return;
   const old = pages.get(wc);
   if (old) {
     pages.set(wc, null);
@@ -81,10 +96,9 @@ const applyTo = async (wc: WebContents, css: string) => {
 };
 
 const applyTheme = async () => {
-  const css = themeCss();
-  const ready = css.trim() ? withFonts(css) : '';
-  await Promise.all([...pages.keys()].map((wc) => applyTo(wc, ready)));
-  if (ready) log('theme', `${getSettings().theme}: applied ${css.length} chars to ${pages.size} page(s)`);
+  const css = readyCss();
+  await Promise.all([...pages.keys()].map((wc) => applyTo(wc, css)));
+  if (css) log('theme', `${getSettings().theme}: applied to ${pages.size} page(s)`);
 };
 
 const scheduleApply = () => {
@@ -108,10 +122,9 @@ const startWatching = () => {
 /** a server page: applies on each load while a theme is chosen */
 export const installCustomCss = (wc: WebContents) => {
   pages.set(wc, null);
-  wc.on('did-finish-load', () => {
+  wc.on('did-navigate', () => {
     pages.set(wc, null); // a new document has nothing of ours yet
-    const css = themeCss();
-    void applyTo(wc, css.trim() ? withFonts(css) : '');
+    void applyTo(wc, readyCss());
   });
   wc.once('destroyed', () => pages.delete(wc));
   if (getSettings().theme === 'custom') startWatching();

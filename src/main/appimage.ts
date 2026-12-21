@@ -39,7 +39,10 @@ const writeIfChanged = (file: string, content: string | Buffer) => {
 };
 
 // desktop entry values: the path in quotes, with the characters the spec wants escaped
-const quoted = (path: string) => `"${path.replace(/(["`$\\])/g, '\\$1')}"`;
+// (the desktop entry spec: quotes, backticks, dollars and backslashes escaped in the quotes, every
+// backslash once more for the file itself, and % doubled: %f and the like are field codes)
+const entryString = (v: string) => v.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+export const quoted = (path: string) => entryString(`"${path.replace(/(["`$\\])/g, '\\$1')}"`).replace(/%/g, '%%');
 
 /** puts the appimage into the app menu (or refreshes its entry); a no-op anywhere else */
 export const integrateAppImage = () => {
@@ -67,7 +70,7 @@ export const integrateAppImage = () => {
         'Type=Application',
         'Name=Jollyboat',
         'Comment=Sharkord client',
-        `TryExec=${image}`,
+        `TryExec=${entryString(image)}`,
         `Exec=${quoted(image)} %U`,
         `Icon=${APP_ID}`,
         'Terminal=false',

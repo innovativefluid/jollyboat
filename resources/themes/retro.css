@@ -50,8 +50,8 @@ html .light {
   --r-desk: #f9c9e4; --r-desk2: #dcc4ff; --r-check: rgba(255, 255, 255, 0.2);
   --r-face: #ffe9f4; --r-light: #ffffff; --r-mid: #ffd3e9; --r-shadow: #d58fb6; --r-dark: #6e2d5c;
   --r-ink: #3a1530; --r-dim: #7a4568;
-  --r-title-a: #ff5fae; --r-title-b: #a77bff; --r-title-ink: #ffffff;
-  --r-sel: #e8338d; --r-sel-ink: #ffffff; --r-field: #ffffff; --r-accent: #d6337f; --r-accent-hi: #ff8cc6; --r-warn: #c4223d;
+  --r-title-a: #e0358b; --r-title-b: #8a55f0; --r-title-ink: #ffffff;
+  --r-sel: #dc2b83; --r-sel-ink: #ffffff; --r-field: #ffffff; --r-accent: #d6337f; --r-accent-hi: #ff8cc6; --r-warn: #c4223d;
   --r-tip: #fff6c9;
   --r-drop: rgba(110, 45, 92, 0.3);
 }
@@ -87,8 +87,8 @@ html .dark {
   --r-desk: #1c1029; --r-desk2: #2e1247; --r-check: rgba(255, 143, 207, 0.05);
   --r-face: #2d1b3d; --r-light: #6a4688; --r-mid: #43295a; --r-shadow: #170c22; --r-dark: #07030b;
   --r-ink: #ffe3f3; --r-dim: #d9aacb;
-  --r-title-a: #ff3fa4; --r-title-b: #6f45f0; --r-title-ink: #ffffff;
-  --r-sel: #ff3fa4; --r-sel-ink: #ffffff; --r-field: #1a0f24; --r-accent: #d42a83; --r-accent-hi: #ff8fcf; --r-warn: #ff6f8a;
+  --r-title-a: #df2f8b; --r-title-b: #6f45f0; --r-title-ink: #ffffff;
+  --r-sel: #df2f8b; --r-sel-ink: #ffffff; --r-field: #1a0f24; --r-accent: #d42a83; --r-accent-hi: #ff8fcf; --r-warn: #ff6f8a;
   --r-tip: #43295a;
   --r-drop: rgba(0, 0, 0, 0.45);
 }
@@ -471,5 +471,10 @@ html ::-webkit-scrollbar-thumb { background: var(--r-face); border-radius: 0; bo
 html ::-webkit-scrollbar-corner { background: var(--r-face); }
 html body { scrollbar-color: auto; }
 
+/* the times beside names: sharkord fades its main colour there, which these colours do not carry */
+html .text-primary\/60 { color: var(--muted-foreground); }
+/* the message box's placeholder: half of the quiet colour is not enough on these */
+html .text-muted-foreground\/50 { color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); }
+html input::placeholder, html textarea::placeholder { color: color-mix(in srgb, var(--r-dim) 85%, var(--r-field)); }
 /* sharkord's charts (server settings, metrics) draw with --chart-1: the theme's own colour */
 html:root { --chart-1: var(--primary); }

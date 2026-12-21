@@ -6,6 +6,7 @@
 import { app } from 'electron';
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { quoted } from './appimage';
 import { log } from './log';
 import { requestAutostart } from './portal';
 import { getSettings, saveSettings } from './settings';
@@ -21,7 +22,7 @@ const linuxExec = () => {
   // + the main script
   const parts = process.env.APPIMAGE ? [process.env.APPIMAGE] : app.isPackaged ? [process.execPath] : [process.execPath, process.argv[1] ?? ''];
 
-  return [...parts.map((p) => `"${p}"`), '--hidden'].join(' ');
+  return [...parts.map(quoted), '--hidden'].join(' ');
 };
 
 export const getAutoStart = (): boolean => {

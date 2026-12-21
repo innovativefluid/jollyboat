@@ -390,8 +390,8 @@ const renderSettings = async () => {
   type TTint = { value: TPalette; label: string; colours: [string, string, string, string] };
   const TINTS: { [K in TTintedTheme]: TTint[] } = {
     retro: [
-      { value: 'pink', label: t('Pink'), colours: ['#ff5fae', '#a77bff', '#f9c9e4', '#2d1b3d'] },
-      { value: 'green', label: t('Green'), colours: ['#19a974', '#3b78e7', '#9fe0c8', '#133130'] },
+      { value: 'pink', label: t('Pink'), colours: ['#e0358b', '#8a55f0', '#f9c9e4', '#2d1b3d'] },
+      { value: 'green', label: t('Green'), colours: ['#12885c', '#3b78e7', '#9fe0c8', '#133130'] },
       { value: 'grey', label: t('Grey'), colours: ['#000080', '#1084d0', '#c0c0c0', '#3a3a3e'] }
     ],
     water: [

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { installBasicAuth, refreshBasicAuth } from './basic-auth';
 import { getBridgeStatus, setHotkeyRanking, startBridge, stopBridge } from './hotkeys/bridge';
 import { registerIpc } from './ipc';
+import { readCapped } from './fetch-safe';
 import { isOwnPageUrl, originOf, pageUrl, preloadPath } from './paths';
 import { windowBackground } from './look';
 import { installDisplayMediaHandler } from './screen-share';
@@ -21,7 +22,7 @@ import type { TBarState, TTab, TVoiceMember, TVoiceState } from '../shared/types
 import { applySpellcheck, blockDictionaryDownloads } from './privacy';
 import { initScreenAudio, soundAppsSupported, stopPipeWireShare } from './screen-audio';
 import { canSelfUpdate, installWaitingUpdate, loadAutoUpdater, startUpdater } from './updater';
-import { cleanPortableLeftovers, pendingFile, portableFile, swapAfterQuit, swapOnQuit } from './portable-update';
+import { cleanPortableLeftovers, pendingFile, portableFile, recordPending, swapAfterQuit, swapOnQuit } from './portable-update';
 import { askPrompt } from './prompt';
 import { t } from './lang';
 import { setOverlayHostFocused, setOverlayTheme, setOverlayVoice } from './overlay';
@@ -210,11 +211,29 @@ const layout = () => {
 const pageTheme = () => active()?.theme ?? null;
 const barDark = () => (pageTheme() ? pageTheme() === 'dark' : nativeTheme.shouldUseDarkColors);
 
+// a tab goes by its server's name while it shows that server. somewhere else (an identity
+// provider's login page, a link that led away) it says where: there is no address bar here, and
+// a password typed there goes to that host
+const tabName = (v: TServerView) => {
+  const server = serverOf(v.id);
+  const at = v.wc.isDestroyed() ? null : originOf(v.wc.getURL());
+  if (!server || !at || at === 'null' || at === server.url) return { name: server?.name ?? '', away: false };
+  return { name: new URL(at).host, away: true };
+};
+
+// the logos the bar has already: each is sent once, not with every unread count
+const sentLogos = new Map<string, string>();
+const tabLogo = (id: string) => {
+  const logo = logos.get(id);
+  if (!logo || sentLogos.get(id) === logo) return undefined;
+  sentLogos.set(id, logo);
+  return logo;
+};
+
 const tabs = (): TTab[] =>
   [...views.values()].map((v) => ({
     id: v.id,
-    name: serverOf(v.id)?.name ?? '',
-    logo: logos.get(v.id) ?? null,
+    ...tabName(v),
     active: v.id === activeId,
     unread: v.unread ? v.unread.count : v.titled,
     mentioned: !!v.unread?.mentioned,
@@ -223,11 +242,13 @@ const tabs = (): TTab[] =>
     loading: v.loading || !!v.failed
   }));
 
+let lastBarState = '';
 const sendBarState = () => {
   const wc = barView?.webContents;
   if (!wc || wc.isDestroyed()) return;
+  const shownTab = active();
   const state: TBarState = {
-    server: serverOf(activeId ?? '')?.name ?? '',
+    server: shownTab ? tabName(shownTab).name : '',
     zoom: page()?.getZoomFactor() ?? 1,
     theme: pageTheme(),
     maximized: !!mainWindow?.isMaximized(),
@@ -235,7 +256,17 @@ const sendBarState = () => {
     tabs: tabs(),
     showTabs: getSettings().serverTabs
   };
-  wc.send('bar:state', state);
+  const key = JSON.stringify(state);
+  const newLogos = state.tabs.flatMap(({ id }) => {
+    const logo = tabLogo(id);
+    return logo ? [{ id, logo }] : [];
+  });
+  if (newLogos.length) wc.send('bar:logos', newLogos);
+  // (unread counts, voice rows and connections report often: most reports change nothing here)
+  if (key !== lastBarState) {
+    lastBarState = key;
+    wc.send('bar:state', state);
+  }
   layout();
   setOverlayTheme(barDark() ? 'dark' : 'light');
   mainWindow?.setBackgroundColor(windowBackground(barDark()));
@@ -362,6 +393,11 @@ const handleShortcuts = (wc: Electron.WebContents) =>
 
 // both views of what is shown learn the window's focus (each one's own document focus says only
 // which of them has the keyboard): the water runs at full rate while the window is in front
+// the server window put away (minimized, in the tray) or up again: a page in a call runs on at
+// full speed then, chromium's own "hidden" does not reach it, and its scene would go on drawing
+const sendAway = (away: boolean) => {
+  for (const v of views.values()) if (!v.wc.isDestroyed()) v.wc.send('shell:away', away);
+};
 const sendFocus = (focused: boolean) => {
   const all = [barView?.webContents, ...[...views.values()].map((v) => v.wc)];
   for (const c of all) if (c && !c.isDestroyed()) c.send('shell:focus', focused);
@@ -427,7 +463,12 @@ const createMainWindow = () => {
   const bar = barv.webContents;
 
   bar.loadURL(pageUrl('bar'));
-  bar.on('did-finish-load', sendBarState);
+  // (a page that loaded anew knows nothing yet)
+  bar.on('did-finish-load', () => {
+    lastBarState = '';
+    sentLogos.clear();
+    sendBarState();
+  });
   bar.setWindowOpenHandler(() => ({ action: 'deny' }));
   bar.on('will-navigate', (event) => event.preventDefault());
   handleShortcuts(bar);
@@ -439,14 +480,23 @@ const createMainWindow = () => {
     page()?.focus();
     refreshOverlayHost();
     sendFocus(true);
+    sendAway(false); // (some desktops say nothing when a window comes back)
   });
   win.on('blur', () => {
     setOverlayHostFocused(false);
     sendFocus(false);
   });
-  win.on('hide', () => setOverlayHostFocused(false));
-  win.on('restore', () => repaintSoon());
+  win.on('hide', () => {
+    setOverlayHostFocused(false);
+    sendAway(true);
+  });
+  win.on('minimize', () => sendAway(true));
+  win.on('restore', () => {
+    sendAway(false);
+    repaintSoon();
+  });
   win.on('show', () => {
+    sendAway(false);
     repaintSoon();
     // someone looks now: a page still waiting for the network is tried at once
     const shown = active();
@@ -509,14 +559,15 @@ const fetchLogo = async (id: string) => {
   const server = serverOf(id);
   if (!server || logos.has(id)) return;
   try {
-    const info = (await (await session.defaultSession.fetch(`${server.url}/info`, { signal: AbortSignal.timeout(8000) })).json()) as { logo?: { name?: unknown } | null };
+    const raw = await readCapped(await session.defaultSession.fetch(`${server.url}/info`, { signal: AbortSignal.timeout(8000) }), 1024 * 1024);
+    const info = raw && (JSON.parse(raw.toString('utf8')) as { logo?: { name?: unknown } | null });
     const name = info?.logo?.name;
     if (typeof name !== 'string' || !name) return;
     const res = await session.defaultSession.fetch(`${server.url}/public/${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(8000) });
     const type = res.headers.get('content-type') ?? '';
     if (!res.ok || !/^image\/(png|jpeg|webp|gif|avif)/.test(type)) return;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > 512 * 1024) return;
+    const buf = await readCapped(res, 512 * 1024);
+    if (!buf) return;
     logos.set(id, `data:${type.split(';')[0]};base64,${buf.toString('base64')}`);
     sendBarState();
   } catch {
@@ -539,7 +590,8 @@ const retryNow = (v: TServerView) => {
 
 const createServerView = (id: string): TServerView => {
   const win = mainWindow ?? createMainWindow();
-  const view = new WebContentsView({ webPreferences });
+  // (safeDialogs: a page that opens one alert after another can be told to stop)
+  const view = new WebContentsView({ webPreferences: { ...webPreferences, safeDialogs: true } });
   const wc = view.webContents;
   const v: TServerView = {
     id,
@@ -581,6 +633,7 @@ const createServerView = (id: string): TServerView => {
     v.retries = 0;
     wc.send('shell:shown', id === activeId);
     wc.send('shell:focus', win.isFocused());
+    wc.send('shell:away', !win.isVisible() || win.isMinimized());
     sendBarState();
     void fetchLogo(id);
   });
@@ -599,7 +652,7 @@ const createServerView = (id: string): TServerView => {
   };
   wc.setWindowOpenHandler(({ url }) => {
     if (url.toLowerCase().startsWith(`${PROTOCOL}://`)) {
-      handleDeepLink(url);
+      if (mayRaise()) handleDeepLink(url);
       return { action: 'deny' };
     }
     if (findServerByUrl(wc.getURL())?.basicAuth && isServerFile(url, wc.getURL())) {
@@ -666,7 +719,9 @@ const createServerView = (id: string): TServerView => {
   wc.on('will-navigate', (event, url) => {
     if (!/^https?:/i.test(url)) event.preventDefault();
     // sharkord's own "add to desktop app" link, and any other sharkord:// link on the page
-    if (url.toLowerCase().startsWith(`${PROTOCOL}://`)) handleDeepLink(url);
+    if (url.toLowerCase().startsWith(`${PROTOCOL}://`)) {
+      if (mayRaise()) handleDeepLink(url);
+    }
     // a link to another app clicked on the page (one without a new window)
     else if (classifyLink(url) === 'app') appLink(url);
   });
@@ -727,6 +782,7 @@ const createServerView = (id: string): TServerView => {
 
   // an http error page from the server itself (did-fail-load does not fire for those)
   wc.on('did-navigate', (_e, url, httpResponseCode) => {
+    sendBarState(); // (another host: the tab says so)
     if (!findServerByUrl(url) || httpResponseCode < 400) return;
     log('window', 'server answered', httpResponseCode, 'for the page');
     if (httpResponseCode === 401 || httpResponseCode === 407) failServer(id, t('proxy login refused | check the proxy login'));
@@ -957,6 +1013,15 @@ const handleDeepLink = (link: string) => {
   else showWindow();
 };
 
+// a page asking for the setup window (its settings button, a sharkord:// link): only while the
+// server window is in front, where the user can have clicked, and not again and again
+let raisedAt = 0;
+const mayRaise = () => {
+  if (!mainWindow?.isFocused() || Date.now() - raisedAt < 1500) return false;
+  raisedAt = Date.now();
+  return true;
+};
+
 const WEBSITE = 'https://innovativefluid.net';
 
 // the bar's ⋯ menu: everything the old menu bar had that the bar does not show
@@ -1116,7 +1181,7 @@ const installPageBridge = () => installDesktopBridge({
   clicked: bringUp,
   listVisible: () => getSettings().serverTabs,
   toggleList: toggleTabs,
-  openSettings: () => showLauncher()
+  openSettings: () => void (mayRaise() && showLauncher())
 });
 
 // a server renamed or removed in the launcher: its tab follows
@@ -1174,6 +1239,7 @@ const runSmokeTest = async () => {
     if (PORTABLE && swapWith) {
       try {
         renameSync(swapWith, pendingFile(portableFile()!));
+        await recordPending(portableFile()!, '99.0.0');
         const started = await swapAfterQuit(portableFile()!, false);
         // (the script says so in its log within a moment, while it waits for the exe)
         for (let i = 0; i < 20 && !existsSync(join(app.getPath('userData'), 'update-swap.log')); i++) await new Promise((r) => setTimeout(r, 500));
@@ -1327,13 +1393,16 @@ if (!app.requestSingleInstanceLock()) {
       // page is ours to handle (sharkord's "add to desktop app"); nothing goes to the system
       if (permission === 'openExternal') {
         const external = 'externalURL' in details ? String(details.externalURL ?? '') : '';
-        if (external.toLowerCase().startsWith(`${PROTOCOL}://`) && isTrustedOrigin(url)) handleDeepLink(external);
+        if (external.toLowerCase().startsWith(`${PROTOCOL}://`) && isTrustedOrigin(url) && mayRaise()) handleDeepLink(external);
         return callback(false);
       }
-      callback(allowedPermissions.includes(permission) && isTrustedOrigin(url));
+      // (a video embedded in a saved server's page may fill the screen: that is all it may)
+      const embedded = permission === 'fullscreen' && !!wc && !!findServerByUrl(wc.getURL());
+      callback(embedded || (allowedPermissions.includes(permission) && isTrustedOrigin(url)));
     });
-    session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => {
-      const url = originOf(origin) ?? wc?.getURL() ?? '';
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => {
+      // (no origin given: the page's own, but only for the page itself, not for a frame in it)
+      const url = originOf(origin) ?? (details.isMainFrame ? wc?.getURL() : undefined) ?? '';
       return (allowedPermissions.includes(permission) && isTrustedOrigin(url)) || allowsHid(permission, url);
     });
     // hardware access: sony controllers over hid for saved servers (controllers.ts, the light bar

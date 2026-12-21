@@ -54,7 +54,7 @@ html .light {
   --x-ink: #10391a; --x-dim: #2f6b35; --x-mute: #739b74; --x-well: rgba(255, 255, 255, 0.7); --x-well-edge: rgba(30, 90, 40, 0.32);
   --x-gel-a: #ff7a64; --x-gel-b: #c8140e; --x-gel-edge: #8a0a06; --x-on-gel: #ffffff;
   --x-accent: #e2a82c; --x-accent-hi: rgba(255, 228, 140, 0.9); --x-warn: #c8140e;
-  --x-online: #2f9e3a; --x-idle: #e2a82c; --x-busy: #d8231a;
+  --x-online: #237a2d; --x-idle: #e2a82c; --x-busy: #d8231a;
   --x-title: #10391a;
   --x-shadow: 0 8px 26px rgba(10, 50, 15, 0.25);
   --x-snow: none;
@@ -72,7 +72,7 @@ html .dark {
   --secondary: rgba(30, 90, 44, 0.6);
   --secondary-foreground: #f2ffe6;
   --muted: rgba(0, 24, 8, 0.5);
-  --muted-foreground: #b8dcaa;
+  --muted-foreground: #cdeac0;
   --accent: rgba(40, 110, 54, 0.6);
   --accent-foreground: #f2ffe6;
   --destructive: #ff8a7a;
@@ -89,7 +89,7 @@ html .dark {
   --sidebar-ring: rgba(255, 216, 106, 0.75);
   --x-bg: #05280e;
   --x-glass: rgba(6, 40, 16, 0.62); --x-glass-hi: rgba(10, 50, 22, 0.9); --x-edge: rgba(255, 255, 255, 0.28); --x-edge-out: rgba(0, 0, 0, 0.45);
-  --x-ink: #f2ffe6; --x-dim: #b8dcaa; --x-mute: #7ea876; --x-well: rgba(0, 24, 8, 0.5); --x-well-edge: rgba(190, 255, 170, 0.22);
+  --x-ink: #f2ffe6; --x-dim: #cdeac0; --x-mute: #7ea876; --x-well: rgba(0, 24, 8, 0.5); --x-well-edge: rgba(190, 255, 170, 0.22);
   --x-accent: #ffd86a; --x-warn: #ff8a7a;
   --x-online: #7ee35f; --x-idle: #ffd86a; --x-busy: #ff6a52;
   --x-title: #fff2c0;
@@ -219,7 +219,8 @@ html input:focus-visible, html textarea:focus-visible, html [data-slot="input"]:
 html input::placeholder, html textarea::placeholder { color: var(--x-mute); }
 html div:has(> [class*="tiptap"][class*="relative"]) { border: 1px solid var(--x-well-edge); border-radius: 12px; background: var(--x-well); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15); margin: 0 10px 10px; }
 html div:has(> [class*="tiptap"][class*="relative"]):focus-within { border-color: var(--x-accent); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15), 0 0 0 3px var(--x-accent-hi); }
-html .tiptap p.is-editor-empty:first-child::before { color: var(--x-mute); }
+/* the message box's placeholder: half of the quiet colour is not enough on these */
+html .text-muted-foreground\/50 { color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); }
 
 /* switches and checks: glass, gel when on */
 html [data-slot="switch"] { border: 1px solid var(--x-well-edge); background: var(--x-well); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2); }

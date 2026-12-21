@@ -13,24 +13,26 @@ on:
         type: boolean
         default: false
 
+# (only the jobs that tag and publish may write; the builds, which run npm packages, may not)
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   tag:
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - id: tag
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ inputs.version }}' }
         run: |
           pkg=$(node -p "require('./package.json').version")
-          if [ "$pkg" != "${{ inputs.version }}" ]; then
-            echo "package.json says $pkg, you asked for ${{ inputs.version }}"; exit 1
+          if [ "$pkg" != "$VERSION" ]; then
+            echo "package.json says $pkg, you asked for $VERSION"; exit 1
           fi
-          tag="v${{ inputs.version }}"
+          tag="v$VERSION"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           # a tag left by a run that never got to publish (a cancelled build, say) is moved to this
           # commit and reused; a tag with a published release is a mistake and stops here
@@ -45,7 +47,7 @@ jobs:
           fi
           git config user.name github-actions
           git config user.email github-actions@github.com
-          git tag $force -a "$tag" -m "Jollyboat ${{ inputs.version }}"
+          git tag $force -a "$tag" -m "Jollyboat $VERSION"
           git push $force origin "$tag"
 
   build:
@@ -63,31 +65,44 @@ jobs:
   release:
     needs: [tag, build]
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     steps:
       # only the installers (the unpacked smoke-test build is not for release)
       - uses: actions/download-artifact@v8
         with: { name: windows, path: artifacts/windows }
       - uses: actions/download-artifact@v8
         with: { pattern: 'linux-*', path: artifacts }
-      - uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.tag.outputs.tag }}
-          files: artifacts/**/*
-          body: |
-            **Download one file:**
-            - Windows: `Jollyboat-${{ inputs.version }}-windows-universal-setup.exe` (x64 and ARM in one), or without installing: `Jollyboat-${{ inputs.version }}-windows-x64-portable.exe` (`arm64` on ARM), keeps its settings in a `Jollyboat-data` folder next to it
-            - Linux: `Jollyboat-${{ inputs.version }}-linux-x64.flatpak`, or `linux-arm64` on ARM; or the AppImage, which updates itself: `Jollyboat-${{ inputs.version }}-linux-x86_64.AppImage` (`arm64` on ARM; make it executable, then run it)
-            - Mac (macOS 13+, Intel and Apple silicon): `Jollyboat-${{ inputs.version }}-mac-universal.dmg`. Not signed by Apple: to open it the first time, System Settings → Privacy & Security → Open Anyway.
+      - name: Open the draft
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          GH_REPO: '${{ github.repository }}'
+          TAG: '${{ needs.tag.outputs.tag }}'
+          PRERELEASE: '${{ inputs.prerelease }}'
+        run: |
+          cat > notes.md <<'NOTES'
+          **Download one file:**
+          - Windows: `Jollyboat-VERSION-windows-universal-setup.exe` (x64 and ARM in one), or without installing: `Jollyboat-VERSION-windows-x64-portable.exe` (`arm64` on ARM), keeps its settings in a `Jollyboat-data` folder next to it
+          - Linux: `Jollyboat-VERSION-linux-x64.flatpak`, or `linux-arm64` on ARM; or the AppImage, which updates itself: `Jollyboat-VERSION-linux-x86_64.AppImage` (`arm64` on ARM; make it executable, then run it)
+          - Mac (macOS 13+, Intel and Apple silicon): `Jollyboat-VERSION-mac-universal.dmg`. Not signed by Apple: to open it the first time, System Settings → Privacy & Security → Open Anyway.
 
-            `latest.yml`, `latest-linux*.yml`, `latest-portable.json` and `.blockmap` are read by installed and portable copies when they check for updates; ignore them.
-
-          generate_release_notes: true
-          draft: true
-          prerelease: ${{ inputs.prerelease }}
+          `latest.yml`, `latest-linux*.yml`, `latest-portable.json` and `.blockmap` are read by installed and portable copies when they check for updates; ignore them.
+          NOTES
+          sed -i "s/VERSION/${TAG#v}/g" notes.md
+          # a draft left by an earlier run for this version makes way (a published one never gets
+          # here: the tag job stops)
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$TAG" --yes
+          fi
+          flags=(--draft --verify-tag --generate-notes --title "$TAG" --notes-file notes.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          mapfile -t files < <(find artifacts -type f | sort)
+          printf '%s\n' "${files[@]}"
+          gh release create "$TAG" "${flags[@]}" "${files[@]}"
 
   attach-mac:
     needs: [tag, release, mac]
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v8
         with: { name: mac, path: mac }

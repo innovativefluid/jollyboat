@@ -10,13 +10,13 @@
   --bg: #a6b08a;
   --panel: #b0ba94;
   --fg: #1a221c;
-  --dim: #46503e;
+  --dim: #363f31;
   --mute: #6c765e;
   --faint: #8e9876;
   --spark: #ecf4d4;
   --shadow-a: 0.32;
   --fg-rgb: 26, 34, 28;
-  --dim-rgb: 70, 80, 62;
+  --dim-rgb: 54, 63, 49;
   color-scheme: light;
 }
 /* the neg lcd: pale ink on a dark panel */
@@ -128,7 +128,7 @@ input[type=text], input[type=password], input[type=url] {
   border: 2px solid var(--faint); border-radius: 10px 16px 10px 16px; font: 400 17px/1 var(--px); outline: none;
 }
 input:focus { border-color: var(--fg); }
-input::placeholder { color: var(--mute); }
+input::placeholder { color: color-mix(in srgb, var(--dim) 78%, transparent); }
 input:-webkit-autofill { -webkit-text-fill-color: var(--fg); box-shadow: 0 0 0 100px var(--panel) inset; }
 
 /* a menu (the theme): a field like the inputs with a pixel arrow; its list a panel. the

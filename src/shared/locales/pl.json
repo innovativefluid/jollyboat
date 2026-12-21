@@ -205,5 +205,6 @@
   "Always open {scheme} links from {server}": "Zawsze otwieraj linki {scheme} z {server}",
   "Open link": "Otwórz link",
   "opens these links to other apps without asking (× to ask again):": "otwiera te linki do innych aplikacji bez pytania (× pyta ponownie):",
-  "ask again before opening {scheme} links": "pytaj ponownie przed otwarciem linków {scheme}"
+  "ask again before opening {scheme} links": "pytaj ponownie przed otwarciem linków {scheme}",
+  "this address sends you on to another | use the one it ends at": "ten adres przekierowuje na inny | użyj tego, na którym się kończy"
 }
