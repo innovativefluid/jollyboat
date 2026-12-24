@@ -69,51 +69,54 @@ uniform vec3 uShift;
 uniform mat3 uWall; // picture (y down) to the artwork's place on the bay
 uniform float uPan, uProg, uHasWall, uFire, uTube;
 const vec2 A0 = vec2(.02, .2), A1 = vec2(.96, .8);
-vec4 art(sampler2D s, vec2 b) { vec2 u = (b - A0) / A1; return u.x < 0. || u.x > 1. || u.y < 0. || u.y > 1. ? vec4(0.) : texture(s, u); }
+vec4 art(sampler2D s, vec2 b) { vec2 u = (b - A0) / A1; return u.x < 0. || u.x > 1. || u.y < 0. || u.y > 1. ? vec4(0.) : textureLod(s, u, 0.); }
 void main() {
   vec2 u = uView.xy + vUv * uView.zw;
   u.x += uPan * uView.z;
   u.x = 1. - abs(1. - mod(u.x, 2.)); // past its ends the picture turns round
   vec2 k = uShift.xy * uShift.z * vec2(1. / 2.1, -1.);
   vec2 v = u;
-  for (int i = 0; i < 2; i++) v = clamp(u + k * (texture(uLight, v).b / 1.5 - 1. / 10.4), 0., 1.);
-  vec3 c = dec(texture(uPlate, v).rgb), l = texture(uLight, v).rgb;
+  for (int i = 0; i < 2; i++) v = clamp(u + k * (textureLod(uLight, v, 0.).b / 1.5 - 1. / 10.4), 0., 1.);
+  vec3 c = dec(texture(uPlate, v).rgb), l = textureLod(uLight, v, 0.).rgb;
   c += vec3(2., .66, .1) * dec1(l.r) * uFire - vec3(.69, 1.28, .38) * dec1(l.g) * (1. - uTube);
   if (uHasWall > .5) {
-    vec3 m = dec(texture(uPaint, v).rgb);
-    float lum = max(m.r, m.g);
-    if (lum > .015) {
-      vec3 q = uWall * vec3(v, 1.);
-      vec2 b = q.xy / q.z;
-      float water = step(1., b.y);
-      // in the puddles the wall stands on its head
-      if (water > .5) { float w = texture(uNoise, vec2(b.x * 3., b.y * 9. + uT * .05)).r - .5; b = vec2(b.x + w * .012, 2. - b.y); }
-      vec4 a = art(uArtA, b), n = art(uArtB, b);
-      float g = h12(floor(b * vec2(1980., 990.))), g2 = texture(uNoise, b * vec2(11.4, 5.7)).g;
-      float fr = uProg * 1.06 - texture(uRev, (b - A0) / A1).r - (g2 - .5) * .03 - (g - .5) * .02;
-      float s = uProg <= 0. ? 0. : uProg >= 1. ? 1. : smoothstep(-.004, .022, fr);
+    vec3 q = uWall * vec3(v, 1.);
+    vec2 b = q.xy / q.z;
+    float water = step(1., b.y);
+    // in the puddles the wall stands on its head
+    if (water > .5) { float w = textureLod(uNoise, vec2(b.x * 3., b.y * 9. + uT * .05), 0.).r - .5; b = vec2(b.x + w * .012, 2. - b.y); }
+    vec4 a = art(uArtA, b), n = uProg > 0. ? art(uArtB, b) : vec4(0.);
+    // most of the wall is bare
+    if (max(a.a, n.a) > 0.) {
+      vec3 m = dec(textureLod(uPaint, v, 0.).rgb);
+      float lum = max(m.r, m.g), g = h12(floor(b * vec2(1980., 990.))), s = 0., fr = 0.;
+      if (uProg > 0.) {
+        fr = uProg * 1.06 - textureLod(uRev, (b - A0) / A1, 0.).r - (textureLod(uNoise, b * vec2(11.4, 5.7), 0.).g - .5) * .03 - (g - .5) * .02;
+        s = uProg >= 1. ? 1. : smoothstep(-.004, .022, fr);
+      }
       vec4 p = mix(a, n, s);
       float cov = p.a, hard = smoothstep(g - .18, g + .18, cov * 1.02);
       cov = mix(cov, hard, .8 * step(.004, cov) * step(cov, .996));
+      cov *= step(.015, lum);
       vec3 pc = pow(p.rgb / max(p.a, .004), vec3(2.2));
       float top = max(pc.r, max(pc.g, pc.b));
       vec3 lit = pc * mix(.62, 1., smoothstep(0., .35, top)) * m;
       c = mix(mix(c, lit + vec3(.05, .043, .025), cov * smoothstep(.015, .1, lum)), max(c + cov * (lit - .2 * m), 0.), water);
       // wet paint flashes as it lands
-      c += pow(n.rgb / max(n.a, .004), vec3(2.2)) * step(.01, n.a) * exp(-fr * fr * 900.) * step(.001, uProg) * step(uProg, .999) * .9 * (1. - water);
+      if (uProg > 0. && lum > .015) c += pow(n.rgb / max(n.a, .004), vec3(2.2)) * step(.01, n.a) * exp(-fr * fr * 900.) * step(.001, uProg) * step(uProg, .999) * .9 * (1. - water);
     }
   }
   o = vec4(enc(c), 1.);
 }`;
 
-/** the picture's grade: a yellow filter, hard contrast, murk in the shadows, a vignette, grain */
+/** the wall and the sprites together, and the picture's grade: a yellow filter, hard contrast, murk in the shadows, a vignette, grain */
 export const POST_FS = `${HEAD}${CODE}${HASH}
 in vec2 vUv;
 out vec4 o;
-uniform sampler2D uFrame;
-uniform vec2 uPx;
-uniform float uHdr, uExp, uMurk, uYel, uBlur, uFade;
-vec3 S(vec2 u) { vec3 c = texture(uFrame, vec2(u.x, 1. - u.y)).rgb; return uHdr > .5 ? min(c, 40.) : dec(c); }
+uniform sampler2D uFrame, uParts;
+uniform float uHdr, uExp, uMurk, uYel, uBlur, uFade, uShow;
+vec3 light(vec3 c) { return uHdr > .5 ? min(c, 40.) : dec(min(c, 1.)); }
+vec3 S(vec2 u) { return light(texture(uFrame, vec2(u.x, 1. - u.y)).rgb); }
 void main() {
   vec3 c;
   if (uBlur > .002) {
@@ -121,7 +124,13 @@ void main() {
     c = vec3(0.);
     for (int i = 0; i < 14; i++) c += S(vec2(vUv.x + ((float(i) + j) / 13. - .5) * uBlur, vUv.y));
     c /= 14.;
-  } else c = S(vUv);
+  } else {
+    // the wall with what flies in front of it, pixel for pixel
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    c = texelFetch(uFrame, at, 0).rgb;
+    if (uShow > .5) { vec4 p = texelFetch(uParts, at, 0); c = c * (1. - p.a) + p.rgb; }
+    c = light(c);
+  }
   c *= uExp * (1. - .26 * uMurk) * mix(vec3(1.), vec3(1.13, 1., .6), uYel);
   c = sat((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
   const vec3 L = vec3(.30, .59, .11);
@@ -152,7 +161,7 @@ export const FLAME_FS = `${HEAD}${OUT}
 in vec2 vUv;
 out vec4 o;
 uniform sampler2D uNoise;
-uniform float uSeed, uShow;
+uniform float uSeed;
 void main() {
   vec2 u = vUv;
   float s = uSeed;
@@ -166,7 +175,7 @@ void main() {
   vec3 c = mix(vec3(1.5, .2, .01), vec3(3.4, 1.5, .22), smoothstep(.3, 1., f)) * f;
   // and their glow in the air
   c += vec3(.5, .16, .03) * exp(-dot((u - vec2(.5, .35)) * vec2(3.2, 2.6), (u - vec2(.5, .35)) * vec2(3.2, 2.6))) * smoothstep(0., .2, min(u.x, 1. - u.x)) * smoothstep(0., .12, 1. - u.y) * smoothstep(0., .1, u.y);
-  o = vec4(enc(c * uShow), 0.);
+  o = vec4(enc(c), 0.);
 }`;
 
 /** embers rising from the drum (uKind 0) and dust in the sun (uKind 1) */
@@ -198,8 +207,7 @@ void main() {
 export const POINTS_FS = `${HEAD}${OUT}
 in vec3 vC;
 out vec4 o;
-uniform float uShow;
-void main() { o = vec4(enc(vC * uShow * smoothstep(.5, .12, length(gl_PointCoord - .5))), 0.); }`;
+void main() { o = vec4(enc(vC * smoothstep(.5, .12, length(gl_PointCoord - .5))), 0.); }`;
 
 /** leaves drifting through the sun */
 export const LEAF_VS = `${HEAD}${HASH}${CAMERA}
@@ -230,7 +238,6 @@ in vec2 vUv;
 in vec3 vW, vN;
 in float vH;
 out vec4 o;
-uniform float uShow;
 void main() {
   // five points and a stalk
   float a = atan(vUv.x, vUv.y), r = length(vUv);
@@ -239,7 +246,7 @@ void main() {
   vec3 al = mix(mix(vec3(.60, .22, .03), vec3(.72, .42, .06), vH), vec3(.42, .09, .02), step(.8, vH));
   float d = dot(normalize(vN), S), v = sunVis(vW);
   vec3 c = al * (vec3(5.2, 3.8, 1.85) * v * (max(d, 0.) + max(-d, 0.) * .75) + vec3(.44, .39, .275));
-  o = vec4(enc(c) * uShow, uShow);
+  o = vec4(enc(c), 1.);
 }`;
 
 /** the can at work, and its mist on the way to the wall */
@@ -280,4 +287,102 @@ void main() {
   float e = sat(1. - abs(vUv.y));
   float a = e * e * (3. - 2. * e) * mix(.75, .12, vUv.x) * uShow * (.8 + .4 * h12(gl_FragCoord.xy + fract(uT) * 31.));
   o = vec4(enc(uColor * 1.6) * a, a);
+}`;
+
+/** the boat (uUp 1) and the boat upside down (uUp -1), as deep as its distance says */
+export const BOAT_VS = `${HEAD}${CAMERA}
+layout(location = 0) in vec3 aAt;
+layout(location = 1) in vec3 aN;
+layout(location = 2) in vec4 aColour;
+uniform vec3 uAt;
+uniform mat3 uTurn;
+uniform float uUp, uFar;
+out vec3 vW, vN;
+flat out vec4 vC;
+void main() {
+  vW = uAt + uTurn * aAt;
+  vN = uTurn * aN;
+  vC = aColour;
+  gl_Position = place(vec3(vW.x, vW.y * uUp, vW.z));
+  gl_Position.z = (gl_Position.w - uFar) * gl_Position.w;
+}`;
+export const BOAT_FS = `${HEAD}${SUN}
+in vec3 vW, vN;
+flat in vec4 vC;
+out vec4 o;
+uniform vec3 uCan, uEye;
+void main() {
+  if (vW.y < 0.) discard;
+  float cloth = mod(vC.a, 2.);
+  vec3 n = normalize(vN), al = vC.a > 1.5 ? uCan : vC.rgb;
+  // (cloth and what is inside the rail are seen from both sides)
+  if (dot(n, uEye - vW) < 0.) n = -n;
+  float d = dot(n, S), v = sunVis(vW);
+  vec3 c = al * (vec3(5.2, 3.8, 1.85) * v * (max(d, 0.) + max(-d, 0.) * .6 * cloth) + vec3(.62, .55, .4) * (.62 + .38 * n.y) + vec3(.16, .13, .07) * max(-n.y, 0.));
+  // paint shines a little, and it is wet at the waterline
+  c += vec3(5.2, 3.8, 1.85) * v * .05 * pow(max(dot(n, normalize(S + normalize(uEye - vW))), 0.), 30.) * (1. - cloth);
+  c *= mix(.35, 1., smoothstep(0., .035, vW.y));
+  o = vec4(sqrt(c / (1. + c)), 1.);
+}`;
+// how much of a mirror the ground is, by how paint on the wall shows in it (0: dry). the road's
+// own puddle has no such picture: an oval
+const WATER = `
+uniform sampler2D uPaint;
+uniform float uHasWall;
+float wet(vec2 u) { vec3 m = dec(textureLod(uPaint, u, 0.).rgb); return max(m.r, m.g); }
+`;
+export const RINGS_VS = `${HEAD}${CAMERA}
+uniform vec3 uAt;
+out vec2 vAt;
+void main() {
+  vAt = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * 1.1;
+  gl_Position = place(uAt + vec3(vAt.x, 0., vAt.y));
+}`;
+export const RINGS_FS = `${HEAD}${CODE}${OUT}${WATER}
+in vec2 vAt;
+out vec4 o;
+uniform vec4 uView;
+uniform vec2 uYaw, uSize;
+uniform float uPan;
+void main() {
+  vec2 u = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize * uView.zw + uView.xy;
+  u.x += uPan * uView.z;
+  float m = uHasWall > .5 ? smoothstep(.35, 1., wet(u)) : 1. - smoothstep(.3, .5, length(vAt * vec2(1., .8)));
+  // distance from the hull
+  vec2 p = vec2(uYaw.x * vAt.x - uYaw.y * vAt.y, uYaw.y * vAt.x + uYaw.x * vAt.y);
+  p.x -= clamp(p.x, -.26, .26);
+  float d = max(length(p) - .06, 0.);
+  float ring = sin(d * 44. - uT * 3.1) * .6 + sin(d * 27. - uT * 2.3 + 1.) * .4;
+  float fall = exp(-d * 5.5) * smoothstep(1.1, .7, length(vAt)) * m;
+  float dark = .55 * exp(-d * 26.) * m;
+  o = vec4(enc(vec3(1.1, .92, .58) * max(ring, 0.) * fall * .55) * (uHdr > .5 ? 1. : .25), clamp(max(-ring, 0.) * fall * .5 + dark, 0., 1.));
+}`;
+export const FLOAT_FS = `${HEAD}${CODE}${OUT}${WATER}
+out vec4 o;
+uniform sampler2D uBoat, uNoise;
+uniform vec4 uView, uCell; // the cell's size; left edge and waterline on screen, px
+uniform vec2 uRoom, uSize;
+vec4 part(vec4 c) { return vec4(enc(dec(c.rgb / max(c.a, .004))) * c.a, c.a); }
+void main() {
+  vec2 at = gl_FragCoord.xy - uCell.zw, all = vec2(uCell.x * 2., uCell.y);
+  vec4 c = vec4(0.);
+  if (at.y < uRoom.y) {
+    vec2 u = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize * uView.zw + uView.xy;
+    float m = uHasWall > .5 ? wet(u) / 4.2 : .3 * (1. - smoothstep(.10, .34, -at.y / uRoom.x));
+    // the water breaks it, more the further it reaches
+    float far = clamp(-at.y / uRoom.x, 0., 1.);
+    vec2 n = textureLod(uNoise, vec2(at.x * .15, at.y * .9) / uRoom.x + vec2(uT * .02, uT * .06), 0.).rg - .5;
+    vec2 q = at + n * uRoom.x * vec2(.16, .1) * (.25 + far);
+    q = vec2(q.x, q.y + uRoom.x);
+    if (q.x > 1. && q.x < uCell.x - 1. && q.y > 1. && q.y < uCell.y - 1.) {
+      vec4 r = textureLod(uBoat, (q + vec2(uCell.x, 0.)) / all, 0.);
+      vec3 l = dec(r.rgb / max(r.a, .004));
+      c = vec4(enc(l * min(m, .6)) * r.a, r.a * .8 * smoothstep(.06, .22, m));
+    }
+  }
+  if (at.y >= -uRoom.y) {
+    vec4 b = part(texelFetch(uBoat, ivec2(at.x, at.y + uRoom.y), 0));
+    c = c * (1. - b.a) + b;
+  }
+  o = c;
 }`;

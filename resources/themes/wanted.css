@@ -69,6 +69,7 @@ html:root {
   /* a plate: solid under the words, stripes towards its right end */
   --w-plate-bg: linear-gradient(90deg, var(--w-plate) 34%, transparent), var(--w-stripes), var(--w-plate);
   --w-plate-hot: linear-gradient(90deg, var(--w-plate2) 34%, transparent), var(--w-hot), var(--w-plate2);
+  --w-brackets: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='27' height='27'%3E%3Cpath fill='%23f5a70c' d='M0 0h9v3H3v6H0zM18 0h9v9h-3V3h-6zM0 18h3v6h6v3H0zM24 18h3v9h-9v-3h6z'/%3E%3C/svg%3E");
   --w-row: linear-gradient(90deg, var(--w-plate2), rgba(43, 37, 25, 0.25));
   --w-row-on: linear-gradient(90deg, var(--w-lit), var(--w-plate));
   --w-whip: cubic-bezier(0.75, 0, 0.1, 1); --w-ease: cubic-bezier(0.16, 0.9, 0.25, 1);
@@ -308,21 +309,26 @@ html [data-testid="channel-item"]:not(.bg-accent):hover,
 html [data-testid="member-item"]:hover { background: var(--w-row); }
 html [data-testid="member-item"] { border-radius: 0; }
 /* the channel you are in: lit, in yellow brackets that snap on */
-html [data-testid="channel-item"].bg-accent, html [data-testid="left-sidebar"] button.w-full.bg-accent, html nav.bg-background button.bg-accent { background: var(--w-hot), var(--w-row-on); color: #ffffff; }
+html [data-testid="channel-item"].bg-accent, html [data-testid="left-sidebar"] button.w-full.bg-accent, html nav.bg-background button.bg-accent {
+  position: relative; isolation: isolate; overflow: clip; background: var(--w-row-on); color: #ffffff;
+  border: 0 solid transparent; border-image: var(--w-brackets) 9 / 9px / 2px;
+  animation: w-snap 300ms var(--w-ease);
+}
+/* its stripes move along slowly: a layer one stripe wider than the row slides by one stripe, which
+   the compositor does alone, without the page being painted again */
+html [data-testid="channel-item"].bg-accent::before, html [data-testid="left-sidebar"] button.w-full.bg-accent::before, html nav.bg-background button.bg-accent::before {
+  --stripe: calc(16px / sin(55deg));
+  content: ''; position: absolute; z-index: -1; inset: 0 0 0 calc(-1 * var(--stripe)); pointer-events: none;
+  background: repeating-linear-gradient(-55deg, transparent 0, rgba(245, 167, 12, 0.42) 0.6px 7px, transparent 7.6px 16px);
+  animation: w-stripes 2.6s linear infinite var(--w-run, running);
+}
+@keyframes w-stripes { to { transform: translateX(var(--stripe)); } }
+/* (a game gets the gpu) */
+html[data-jollyplay-playing] { --w-run: paused; }
 html [data-testid="channel-item"].bg-accent :is(svg, span) { color: #ffffff; }
 html nav.bg-background button { position: relative; border-radius: 0; font-family: var(--w-wide); font-size: 12.5px; font-weight: 400; color: var(--w-dim); }
 html nav.bg-background button:not(.bg-accent):hover { background: var(--w-row); color: #ffffff; }
-html [data-testid="left-sidebar"] button.w-full.bg-accent { position: relative; }
-html [data-testid="channel-item"].bg-accent::after, html [data-testid="left-sidebar"] button.w-full.bg-accent::after, html nav.bg-background button.bg-accent::after {
-  --l: 9px; --t: 3px; --g: linear-gradient(var(--w-lock) 0 0);
-  content: ''; position: absolute; inset: -2px; pointer-events: none;
-  background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l);
-  background-repeat: no-repeat;
-  animation: w-snap 300ms var(--w-ease);
-}
-/* (the brackets snap on a little too big: that is nothing to scroll to) */
-html [data-testid="left-sidebar"] .overflow-y-auto, html nav.bg-background { overflow-x: hidden; }
-@keyframes w-snap { 0% { scale: 1.12; opacity: 0.35; } 45% { scale: 0.98; opacity: 1; filter: brightness(1.7); } 100% { scale: 1; } }
+@keyframes w-snap { 0% { border-image-outset: 11px; } 45% { border-image-outset: 0; filter: brightness(1.7); } 100% { border-image-outset: 2px; } }
 /* a message under the pointer, and one that mentions you */
 html .hover\:bg-secondary\/50:hover { background: rgba(246, 236, 210, 0.07); }
 html .bg-primary\/5 { background: rgba(245, 167, 12, 0.2); }

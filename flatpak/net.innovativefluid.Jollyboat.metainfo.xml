@@ -82,6 +82,11 @@
   </keywords>
 
   <releases>
+    <release version="0.4.22" date="2026-12-24">
+      <description>
+        <p>Wanted: embers, dust and leaves move at 60 frames a second, 30 while another window has focus, and each frame takes less work than before; on a graphics card that can't keep up the scene is drawn with fewer pixels. The stripes on the channel you are in move along slowly. And a jolly boat floats in a puddle under the wall, painted from the can you picked.</p>
+      </description>
+    </release>
     <release version="0.4.21" date="2026-12-24">
       <description>
         <p>A new theme, Wanted: graffiti and street racing. Behind the chat is a concrete wall in low yellow sun, and the name of the channel you are in is sprayed on it; go to another channel and the view whips along the wall while a can sprays the next name. In front of it everything is black ink with torn edges, with titles in blackletter and buttons as blocks of yellow paint. It comes in four cans of paint: rust, red, green and chrome.</p>

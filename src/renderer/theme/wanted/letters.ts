@@ -283,7 +283,7 @@ const paintBurst = (c: CanvasRenderingContext2D, lo: TLayout, pop: string, R: TR
   c.globalAlpha = 1;
 };
 
-const paintLetters = (c: CanvasRenderingContext2D, layer: CanvasRenderingContext2D, lo: TLayout, fill: string[], R: TRandom) => {
+function* paintLetters(c: CanvasRenderingContext2D, layer: CanvasRenderingContext2D, lo: TLayout, fill: string[], R: TRandom): Generator<undefined, void> {
   const { size: S, letters, x0, x1, y0, y1 } = lo;
   const parts = letters.flatMap((l) => l.parts);
   c.lineJoin = 'round';
@@ -295,6 +295,7 @@ const paintLetters = (c: CanvasRenderingContext2D, layer: CanvasRenderingContext
   outline(c, parts, S * 0.05, S * 0.06);
   c.stroke();
   c.fill();
+  yield;
   // the paint: a fade, scratched, chipped, with thin light along the strokes' starts
   const x = layer;
   x.globalCompositeOperation = 'source-over';
@@ -311,6 +312,7 @@ const paintLetters = (c: CanvasRenderingContext2D, layer: CanvasRenderingContext
     x.globalAlpha = lerp(0.25, 0.9, R());
     gash(x, lerp(x0, x1, R()), lerp(y0, y1, R()), -0.7 + (R() - 0.5) * 0.3, S * lerp(0.05, 0.5, R() * R()), S * lerp(0.002, 0.008, R()));
   }
+  yield;
   for (let i = 0; i < 70; i++) {
     x.globalAlpha = lerp(0.3, 0.85, R());
     splat(x, lerp(x0, x1, R()), lerp(y0, y1, R()), S * lerp(0.004, 0.022, R() * R()), R, 9);
@@ -322,13 +324,14 @@ const paintLetters = (c: CanvasRenderingContext2D, layer: CanvasRenderingContext
       const [a, b] = [s[0], s[Math.min(s.length - 1, 4)]];
       gash(x, a[0] - S * 0.03, a[1] + S * 0.03, Math.atan2(b[1] - a[1], b[0] - a[0]), Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.5, S * 0.012);
     }
+  yield;
   x.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 46; i++) gash(x, lerp(x0, x1, R()), lerp(y0, y1, R()), -0.7 + (R() - 0.5) * 0.24, S * lerp(0.15, 0.8, R()), S * lerp(0.002, 0.009, R()));
   x.globalCompositeOperation = 'source-over';
   c.drawImage(x.canvas, 0, 0);
   const ends = letters.flatMap((l) => l.strokes.map((s) => s[Math.max(0, s.length - 3)])).filter((p) => p[1] > y1 - S * 0.55 && R() < 0.5);
   runs(c, ends, fill[fill.length - 1], S, R, 0.9);
-};
+}
 
 export type TPainted = { size: number; x0: number; x1: number; y0: number; y1: number };
 /** paints a word (one or two lines) into the box, in steps of a few milliseconds; `layer` is a
@@ -342,7 +345,7 @@ export function* paintWord(c: CanvasRenderingContext2D, layer: CanvasRenderingCo
     yield;
   }
   for (const [i, lo] of rows.entries()) {
-    paintLetters(c, layer, lo, fill, random(hash(lines[i]) + 199));
+    yield* paintLetters(c, layer, lo, fill, random(hash(lines[i]) + 199));
     yield;
   }
   const S = Math.max(...rows.map((r) => r.size));

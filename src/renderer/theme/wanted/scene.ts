@@ -1,16 +1,20 @@
 // The Wanted theme's backdrop: a concrete wall under an elevated road in low, yellow sun, with wet
-// asphalt, a burning drum, leaves and dust, and a word sprayed on it in brush letters. Another
+// asphalt, a burning drum, leaves and dust, a jolly boat in a puddle, and a word sprayed on it in brush letters. Another
 // word whips the view along the wall to the next free spot and sprays it there: on a server page
 // the word is the channel's name.
 //
 // A live 3d scene of all this would be far too much next to a game, so the walls are pictures of
 // one (resources/wanted, made once) with what is needed to keep them alive: how paint on them is
-// lit, how deep they are, where the fire shines (see shaders.ts). A frame is one pass over the
-// picture, a few hundred small sprites and one pass for the colours. 30 frames a second in front,
-// 15 behind, 60 only while the view whips or a word is sprayed; one still picture with reduced
-// motion and without a gpu; nothing at all while it rests or nobody sees it.
+// lit, how deep they are, where the fire shines (see shaders.ts). 60 frames a second in front, 30
+// behind. A frame is a few hundred small sprites (flames, embers, dust, leaves) in a layer of
+// their own and one pass that puts them over the wall and grades both. The wall, the dear part, is
+// kept: it is drawn anew for every second frame, which is plenty for the fire's flicker on it, and
+// for every one only while the view moves or a word is sprayed. On a gpu that can't keep up: fewer
+// pixels. One still picture with reduced motion and without a gpu; nothing at all while it rests
+// or nobody sees it.
 
 import { softwareRendering } from '../gpu';
+import { createBoat, type TProgram } from './boat';
 import { clamp, hash, lerp, paintWord, random, sprayable, type TPaint } from './letters';
 import { CAN_FS, CAN_VS, FLAME_FS, FLAME_VS, LEAF_FS, LEAF_VS, MIST_FS, MIST_VS, POINTS_FS, POINTS_VS, POST_FS, SCREEN_VS, WALL_FS } from './shaders';
 import { SPOTS, type TSpot, type TSpotName } from './spots';
@@ -30,8 +34,9 @@ export type TWantedScene = {
   /** where the wall is open to the eye (css px): the word stands in the middle of it and is no
    *  wider; null: the whole window */
   open: (x: number, width: number) => void;
-  /** for tuning: the script's time per drawn frame (ms) and the frames of the last second */
-  cost: () => { ms: number; fps: number };
+  /** for tuning: the script's time per drawn frame (ms), the frames of the last second and how
+   *  many of them drew the wall, the share of the pixels */
+  cost: () => { ms: number; fps: number; walls: number; quality: number };
 };
 type TWantedOptions = {
   /** one of the pictures in resources/wanted */
@@ -52,7 +57,6 @@ const WHIP = 0.62;
 const SPRAY = 1.05;
 const POINTER = 0.16; // how far the view leans, metres
 
-type TProgram = { use: () => void; at: (name: string) => WebGLUniformLocation | null };
 type TLoaded = { name: TSpotName; spot: TSpot; plate: WebGLTexture; light: WebGLTexture; paint: WebGLTexture | null };
 type TPath = { points: [number, number][]; at: number[]; length: number };
 
@@ -86,7 +90,10 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
     };
   };
   let wall: TProgram, post: TProgram, flame: TProgram, points: TProgram, leaf: TProgram, can: TProgram, mist: TProgram;
-  let noise: WebGLTexture, artA: WebGLTexture, artB: WebGLTexture, rev: WebGLTexture, cans: WebGLTexture | null, frame: WebGLTexture, frameBuffer: WebGLFramebuffer;
+  let noise: WebGLTexture, artA: WebGLTexture, artB: WebGLTexture, rev: WebGLTexture, cans: WebGLTexture | null;
+  // the wall as last drawn, and what flies in front of it
+  let frame: WebGLTexture, frameBuffer: WebGLFramebuffer, parts: WebGLTexture, partsBuffer: WebGLFramebuffer;
+  let boat: ReturnType<typeof createBoat>;
   let hdr = false;
 
   const texture = (linear = true, wrap: number = gl.CLAMP_TO_EDGE) => {
@@ -105,10 +112,12 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
       throw new Error('stopped');
     }
     const t = texture();
-    // a picture is mostly shown a bit smaller than it is
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    // a wall is mostly shown a bit smaller than it is, its light and paint (half as large) are not
+    if (!/-/.test(name)) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     bitmap.close();
     return t;
   };
@@ -162,12 +171,17 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
     cans = null;
     frame = texture();
     frameBuffer = gl.createFramebuffer();
-    gl.bindVertexArray(gl.createVertexArray());
+    parts = texture(false);
+    partsBuffer = gl.createFramebuffer();
+    const plain = gl.createVertexArray();
+    gl.bindVertexArray(plain);
+    boat = createBoat(gl, program, plain);
   };
 
   // ---- size --------------------------------------------------------------------------------
 
   let [cssW, cssH, w, h] = [0, 0, 0, 0];
+  let quality = 1; // the share of the pixels a slow gpu is asked for (see pace)
   let gap: { x: number; width: number } | null = null;
   // the part of the picture that is seen: covers the window, the wall's middle in the open part
   const view = { x: 0, y: 0, w: 1, h: 1 };
@@ -184,18 +198,21 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
     [cssW, cssH] = [window.innerWidth, window.innerHeight];
     // soft light and rough concrete: more than 1.25 pixels per css pixel shows no more, and more
     // than the picture has makes no sense either
-    const k = slow ? 0.6 : Math.min(window.devicePixelRatio || 1, 1.25, (PICTURE.h * 1.1) / Math.max(1, cssH));
+    const k = slow ? 0.6 : Math.min(window.devicePixelRatio || 1, 1.25, (PICTURE.h * 1.1) / Math.max(1, cssH)) * quality;
     w = Math.max(2, Math.round(cssW * k));
     h = Math.max(2, Math.round(cssH * k));
     canvas.width = w;
     canvas.height = h;
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
-    gl.bindTexture(gl.TEXTURE_2D, frame);
-    if (hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, w, h, 0, gl.RGB, gl.HALF_FLOAT, null);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, frame, 0);
+    for (const [t, buffer, alpha] of [[frame, frameBuffer, false], [parts, partsBuffer, true]] as const) {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (!hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      else if (alpha) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, w, h, 0, gl.RGB, gl.HALF_FLOAT, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    }
     frameView();
     refit();
     kick();
@@ -536,15 +553,78 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
     const want = options.dark() ? LOOKS.dark : LOOKS.light;
     const mix = still() ? 1 : 1 - Math.exp(-dt * 4);
     look = { exp: lerp(look.exp, want.exp, mix), murk: lerp(look.murk, want.murk, mix) };
-    const show = going ? 0 : 1;
+    const show = going ? 0 : alive;
+    const px = (shift[2] * h) / view.h; // pixels a metre has at a distance of one
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
+    // (its nearest parts move by a third of a pixel at most before it is drawn again)
+    const moved = (Math.abs(shift[0] - wallAt.x) + Math.abs(shift[1] - wallAt.y)) * px > 1;
+    if (stale || !show || progress > 0 || moved || ++wallAge > 1) {
+      drawWall(here, shift, pan, progress, alive);
+      stale = false;
+      wallAge = 0;
+      wallAt = { x: shift[0], y: shift[1] };
+      walls++;
+    }
+
+    if (show) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, partsBuffer);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      camera(leaf, spot, shift, pan);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 26);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (const x of spot.drums) {
+        camera(flame, spot, shift, pan);
+        bind(flame, 'uNoise', 6, noise);
+        gl.uniform3f(flame.at('uAt'), x, 1.5, -3.7);
+        gl.uniform1f(flame.at('uSeed'), (((x * 0.137) % 1) + 1) % 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      camera(points, spot, shift, pan);
+      gl.uniform1f(points.at('uPx'), px);
+      gl.uniform1f(points.at('uKind'), 0);
+      for (const x of spot.drums) {
+        gl.uniform3f(points.at('uAt'), x, 1.5, -3.7);
+        gl.drawArrays(gl.POINTS, 0, 34);
+      }
+      gl.uniform1f(points.at('uKind'), 1);
+      gl.drawArrays(gl.POINTS, 0, 260);
+      drawCan(spot, shift, pan, dt);
+      gl.disable(gl.BLEND);
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    post.use();
+    bind(post, 'uFrame', 0, frame);
+    bind(post, 'uParts', 1, parts);
+    gl.uniform1f(post.at('uShow'), show);
+    // (the grain changes 30 times a second, like the wall)
+    gl.uniform1f(post.at('uT'), alive ? Math.floor(time * 30) / 30 : 0);
+    gl.uniform1f(post.at('uHdr'), hdr ? 1 : 0);
+    gl.uniform1f(post.at('uExp'), look.exp);
+    gl.uniform1f(post.at('uMurk'), look.murk);
+    gl.uniform1f(post.at('uYel'), 0.75);
+    gl.uniform1f(post.at('uBlur'), blur);
+    gl.uniform1f(post.at('uFade'), fade);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  // when the wall was drawn last: how many frames ago, and from where
+  let stale = true;
+  let wallAge = 0;
+  let wallAt = { x: 0, y: 0 };
+  let walls = 0;
+  const drawWall = (at: TLoaded, shift: number[], pan: number, progress: number, alive: number) => {
+    const { spot } = at;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuffer);
     wall.use();
-    bind(wall, 'uPlate', 0, here.plate);
-    bind(wall, 'uLight', 1, here.light);
-    bind(wall, 'uPaint', 2, here.paint ?? here.light);
+    bind(wall, 'uPlate', 0, at.plate);
+    bind(wall, 'uLight', 1, at.light);
+    bind(wall, 'uPaint', 2, at.paint ?? at.light);
     bind(wall, 'uArtA', 3, artA);
     bind(wall, 'uArtB', 4, artB);
     bind(wall, 'uRev', 5, rev);
@@ -563,48 +643,14 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
     const stutter = alive && Math.sin(time * 0.37) > 0.93 && ((Math.sin(beat) * 437.5) % 1 + 1) % 1 < 0.35;
     gl.uniform1f(wall.at('uTube'), stutter ? 0.45 : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    if (show && alive) {
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      camera(leaf, spot, shift, pan);
-      gl.uniform1f(leaf.at('uShow'), 1);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 26);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      for (const x of spot.drums) {
-        camera(flame, spot, shift, pan);
-        bind(flame, 'uNoise', 6, noise);
-        gl.uniform3f(flame.at('uAt'), x, 1.5, -3.7);
-        gl.uniform1f(flame.at('uSeed'), (((x * 0.137) % 1) + 1) % 1);
-        gl.uniform1f(flame.at('uShow'), 1);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        camera(points, spot, shift, pan);
-        gl.uniform3f(points.at('uAt'), x, 1.5, -3.7);
-        gl.uniform1f(points.at('uKind'), 0);
-        gl.uniform1f(points.at('uPx'), (shift[2] * h) / view.h);
-        gl.uniform1f(points.at('uShow'), 1);
-        gl.drawArrays(gl.POINTS, 0, 34);
-      }
-      camera(points, spot, shift, pan);
-      gl.uniform1f(points.at('uKind'), 1);
-      gl.uniform1f(points.at('uPx'), (shift[2] * h) / view.h);
-      gl.uniform1f(points.at('uShow'), 1);
-      gl.drawArrays(gl.POINTS, 0, 260);
-      drawCan(spot, shift, pan, dt);
-    }
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.disable(gl.BLEND);
-    post.use();
-    bind(post, 'uFrame', 0, frame);
-    gl.uniform1f(post.at('uT'), alive ? time : 0);
-    gl.uniform1f(post.at('uHdr'), hdr ? 1 : 0);
-    gl.uniform1f(post.at('uExp'), look.exp);
-    gl.uniform1f(post.at('uMurk'), look.murk);
-    gl.uniform1f(post.at('uYel'), 0.75);
-    gl.uniform1f(post.at('uBlur'), blur);
-    gl.uniform1f(post.at('uFade'), fade);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    boat.draw({
+      spot, time, w, h, view, shift, pan, noise, bind,
+      px: (shift[2] * h) / view.h,
+      can: MIST[options.paint()],
+      target: frameBuffer,
+      wet: at.paint,
+      camera: (p) => camera(p, spot, shift, pan)
+    });
   };
 
   /** the can follows where the paint lands, then drops out of sight */
@@ -646,39 +692,68 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
   let dead = false;
   let resting = false;
   let raf = 0;
-  let timer = 0;
   let last = 0;
+  let before = 0;
+  let budget = 0;
   let ms = 0;
-  const drawn: number[] = [];
+  let count = { since: 0, frames: 0, fps: 0, walls: 0 };
   const busy = () => !!going || !!painting || spraying >= 0 || fade < 1 || (canAt !== null && canGone < 1);
+
+  // a gpu that does not get to 60: fewer pixels, a step at a time, as long as that helps. where it
+  // doesn't (a screen with 30 hz, a page that is busy itself) they come back, for good
+  const slowness = { frames: 0, time: 0, was: 0, done: false };
+  const pace = (gap: number) => {
+    // (not while the page is still loading; and one long pause says nothing about the gpu)
+    if (slowness.done || time < 48 || busy() || !(options.focused?.() ?? true)) return;
+    slowness.time += Math.min(gap, 250);
+    if (++slowness.frames < 150) return;
+    const now = slowness.time / slowness.frames;
+    slowness.frames = slowness.time = 0;
+    const helped = !slowness.was || now < slowness.was * 0.9;
+    if (helped && now < 22) return; // more than 45 a second
+    if (!helped) quality = Math.min(1, quality / 0.8);
+    slowness.done = !helped || quality < 0.55;
+    slowness.was = now;
+    if (helped && !slowness.done) quality *= 0.8;
+    if (!helped || !slowness.done) resize();
+  };
 
   const tick = (now: number) => {
     raf = 0;
     if (dead || gl.isContextLost()) return;
-    const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 0;
-    last = now;
+    const on = !resting && !document.hidden && !still();
+    if (on) {
+      raf = requestAnimationFrame(tick);
+      // frames are budgeted like the water's, not skipped by a fixed gap: on a 144 hz screen 60 a
+      // second stay 60, and a 60 hz screen's jitter drops none. the whip and the spray take every one
+      const interval = 1000 / ((options.focused?.() ?? true) ? 60 : 30);
+      budget = Math.min(budget + (before ? now - before : interval), interval * 2);
+      before = now;
+      if (budget < interval - 1.5 && !busy()) return;
+      budget = Math.max(0, budget - interval);
+      if (last) pace(now - last);
+    }
+    const dt = on && last ? clamp((now - last) / 1000, 0, 0.1) : 0;
+    last = on ? now : 0;
     if (!still()) time += dt;
     const t0 = performance.now();
     draw(still() ? 1 : dt);
     ms += (performance.now() - t0 - ms) * 0.1;
-    drawn.push(now);
-    while (drawn.length && now - drawn[0] > 1000) drawn.shift();
-    if (resting || document.hidden || still()) {
-      last = 0;
-      return;
+    count.frames++;
+    if (now - count.since >= 1000) {
+      const s = (now - count.since) / 1000;
+      count = { since: now, frames: 0, fps: Math.round(count.frames / s), walls: Math.round(walls / s) };
+      walls = 0;
     }
-    if (busy()) raf = requestAnimationFrame(tick);
-    // a little less than the frame time, so that the next screen refresh is taken
-    else timer = window.setTimeout(kick, (options.focused?.() ?? true ? 1000 / 30 : 1000 / 15) - 6);
   };
-  /** draws soon; once, or on from there */
+  /** something changed: the wall anew with the next frame, also while no frames run */
   const kick = () => {
-    clearTimeout(timer);
+    stale = true;
     if (!dead && !raf && !document.hidden) raf = requestAnimationFrame(tick);
   };
 
   const visible = () => {
-    last = 0;
+    last = before = 0;
     kick();
   };
   const calmChanged = () => {
@@ -712,7 +787,6 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
       dead = true;
       clearTimeout(refitting);
       cancelAnimationFrame(raf);
-      clearTimeout(timer);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', visible);
       calm.removeEventListener('change', calmChanged);
@@ -744,6 +818,6 @@ export const createWantedScene = (canvas: HTMLCanvasElement, options: TWantedOpt
       refit();
       kick();
     },
-    cost: () => ({ ms: Math.round(ms * 100) / 100, fps: drawn.length })
+    cost: () => ({ ms: Math.round(ms * 100) / 100, fps: count.fps, walls: count.walls, quality: Math.round(quality * 100) / 100 })
   };
 };
