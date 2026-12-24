@@ -21,8 +21,10 @@ declare global {
       wayland: boolean;
       lang: 'en' | 'de' | 'pl';
       /** the lcd look or the water look, as the page started; onLook for changes */
-      look: 'lcd' | 'water' | 'retro' | 'sky' | 'xmas';
-      onLook: (cb: (look: 'lcd' | 'water' | 'retro' | 'sky' | 'xmas') => void) => void;
+      look: 'lcd' | 'water' | 'retro' | 'sky' | 'xmas' | 'wanted';
+      onLook: (cb: (look: 'lcd' | 'water' | 'retro' | 'sky' | 'xmas' | 'wanted') => void) => void;
+      /** one of the pictures of the Wanted theme's wall */
+      wanted: (name: string) => Promise<Uint8Array<ArrayBuffer>>;
       getSettings: () => Promise<TSettings & { secureStorage: boolean; spellcheckAtStart: boolean }>;
       saveSettings: (patch: Partial<TSettings>) => Promise<TSettings>;
       listServers: () => Promise<TServerEntry[]>;

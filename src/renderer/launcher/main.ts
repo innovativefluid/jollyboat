@@ -378,13 +378,14 @@ const renderSettings = async () => {
     { value: 'retro', label: t('Retro') },
     { value: 'pixelsky', label: 'Pixel Sky' },
     { value: 'christmas', label: t('Christmas') },
+    { value: 'wanted', label: 'Wanted' },
     { value: 'custom', label: t('Custom') }
   ];
   themeSelect.replaceChildren(...themes.map((o) => new Option(o.label, o.value, false, o.value === settings.theme)));
   // theme tints: a theme with palettes shows them beside the menu, each a 16 px square of four
   // of its colours (retro: title bar, its second colour, the desktop, the night window; water:
   // the water's two colours, the pool by day and by night; christmas: two baubles, the glow by day
-  // and by night); a click picks it
+  // and by night; wanted: the can's paint from top to bottom, on ink); a click picks it
   const tints = $('theme-tints');
   let palettes = settings.palettes;
   type TTint = { value: TPalette; label: string; colours: [string, string, string, string] };
@@ -407,6 +408,12 @@ const renderSettings = async () => {
     pixelsky: [
       { value: 'blue', label: t('Blue'), colours: ['#fff6d8', '#3e8ee4', '#2a2c73', '#070920'] },
       { value: 'sunset', label: t('Sunset'), colours: ['#ffe6a6', '#f48f84', '#9c336a', '#100a2c'] }
+    ],
+    wanted: [
+      { value: 'rust', label: t('Rust'), colours: ['#f7efd8', '#efdcae', '#c9761f', '#14110a'] },
+      { value: 'blood', label: t('Red'), colours: ['#ff9440', '#ff3d0c', '#a81400', '#14110a'] },
+      { value: 'toxic', label: t('Green'), colours: ['#f4ffb0', '#b8ff26', '#58c40c', '#14110a'] },
+      { value: 'chrome', label: t('Chrome'), colours: ['#ffffff', '#c9ced0', '#6d777b', '#14110a'] }
     ]
   };
   const showTints = (theme: TSettings['theme']) => {

@@ -1,0 +1,412 @@
+/* Jollyboat's Wanted look for the Sharkord page: graffiti and street racing. Behind the page Jollyboat draws the scene: a concrete wall under an elevated
+   road in low yellow sun, with the name of the channel you are in sprayed on it; another channel
+   whips the view along the wall and sprays the next. In front of it the page's parts are black
+   ink with torn, splattered edges: the bar at the top runs down the wall, the lists have
+   dry-brushed sides, the message box is a wave of ink. Every group of messages stands on a slab
+   of ink of its own; the wall is open between them.
+
+   Under every text is ink. Yellow corner brackets mark what is chosen, a block of yellow paint
+   is the one thing to do, green is what is on or live. Titles in blackletter (Fatcap Black),
+   names and controls in a wide sans (Fatcap Wide), everything that is read in Barlow.
+
+   One dark scheme, also in Sharkord's light mode: there only the wall is brighter. The palettes
+   are the paint in the can, so they change nothing here. As custom.css you can edit all of it;
+   the file is read again whenever it changes. url("jollyboat-font:Name") loads one of the app's
+   own fonts: FatcapBlack, FatcapWide, Barlow, BarlowBold; url("jollyboat-wanted:name") one of the
+   shapes: side, drip, wave, panel, slab, bar, grit, block-sun, block-hot, block-blood. */
+
+@font-face { font-family: 'Fatcap Black'; src: url("jollyboat-font:FatcapBlack") format('truetype'); font-weight: 400 900; }
+@font-face { font-family: 'Fatcap Wide'; src: url("jollyboat-font:FatcapWide") format('truetype'); font-weight: 400 900; }
+@font-face { font-family: 'Barlow'; src: url("jollyboat-font:Barlow") format('truetype'); font-weight: 400 600; }
+@font-face { font-family: 'Barlow'; src: url("jollyboat-font:BarlowBold") format('truetype'); font-weight: 700 900; }
+
+/* ---- the scheme --------------------------------------------------------------------------- */
+
+html:root,
+html .light,
+html.dark,
+html .dark {
+  --radius: 0px;
+  --background: #0a0805;
+  --foreground: #f6ecd2;
+  --card: #0a0805;
+  --card-foreground: #f6ecd2;
+  --popover: #0a0805;
+  --popover-foreground: #f6ecd2;
+  --primary: #f2b511;
+  --primary-foreground: #14110a;
+  --secondary: #1e1a12;
+  --secondary-foreground: #f6ecd2;
+  --muted: #1e1a12;
+  --muted-foreground: #c9bd9b;
+  --accent: #2b2519;
+  --accent-foreground: #ffffff;
+  --destructive: #ff7a57;
+  --border: rgba(246, 236, 210, 0.16);
+  --input: rgba(246, 236, 210, 0.2);
+  --ring: #a0ee1c;
+  --sidebar: #0a0805;
+  --sidebar-foreground: #f6ecd2;
+  --sidebar-primary: #f2b511;
+  --sidebar-primary-foreground: #14110a;
+  --sidebar-accent: #2b2519;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(246, 236, 210, 0.16);
+  --sidebar-ring: #a0ee1c;
+  --chart-1: #f2b511;
+  color-scheme: dark;
+}
+html:root {
+  --w-ink: #0a0805; --w-plate: #1e1a12; --w-plate2: #2b2519; --w-lit: #3b301b; --w-well: #040302;
+  --w-bone: #f6ecd2; --w-dim: #c9bd9b; --w-mute: #8a7f63; --w-edge: rgba(246, 236, 210, 0.16);
+  --w-sun: #f2b511; --w-sunhi: #ffd84a; --w-on-sun: #14110a;
+  --w-lock: #f5a70c; --w-blood: #e8370d; --w-warn: #ff7a57; --w-acid: #a0ee1c;
+  --w-title: 'Fatcap Black', 'Barlow', serif;
+  --w-wide: 'Fatcap Wide', 'Barlow', sans-serif;
+  --w-text: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --w-stripes: repeating-linear-gradient(-55deg, rgba(246, 236, 210, 0.11) 0 7px, transparent 7.6px 16px);
+  --w-hot: repeating-linear-gradient(-55deg, rgba(245, 167, 12, 0.42) 0 7px, transparent 7.6px 16px);
+  /* a plate: solid under the words, stripes towards its right end */
+  --w-plate-bg: linear-gradient(90deg, var(--w-plate) 34%, transparent), var(--w-stripes), var(--w-plate);
+  --w-plate-hot: linear-gradient(90deg, var(--w-plate2) 34%, transparent), var(--w-hot), var(--w-plate2);
+  --w-row: linear-gradient(90deg, var(--w-plate2), rgba(43, 37, 25, 0.25));
+  --w-row-on: linear-gradient(90deg, var(--w-lit), var(--w-plate));
+  --w-whip: cubic-bezier(0.75, 0, 0.1, 1); --w-ease: cubic-bezier(0.16, 0.9, 0.25, 1);
+}
+
+/* ---- the wall and the ink in front of it ---------------------------------------------------- */
+
+/* the wall is Jollyboat's canvas behind the page; this colour shows only before it is drawn */
+html { background: var(--w-ink); }
+html body { background: transparent; color: var(--w-bone); font-family: var(--w-text); font-weight: 500; }
+html .relative > .h-dvh.bg-background { background: transparent; }
+/* a settings screen lies over the same wall: the server view under it steps aside meanwhile
+   (it keeps running: calls, streams and plugins go on). Jollyboat puts data-jb-settings on
+   <html> while one is open */
+html div:not(.relative) > .h-dvh.bg-background { background: transparent; }
+html[data-jb-settings] .relative > .h-dvh { visibility: hidden; }
+
+/* the big parts: ink, with smudges and scratches in it */
+html .h-dvh > .bg-card.border-b,
+html .h-dvh .bg-card.border-r:not(.w-0),
+html .h-dvh .bg-card.border-l:not(.w-0),
+html main.bg-background > .h-12.border-b,
+html main .compose-container,
+html div:not(.relative) > .h-dvh.bg-background > .h-14.border-b,
+html div:not(.relative) > .h-dvh.bg-background > .relative > nav.bg-background {
+  background: var(--w-ink) url("jollyboat-wanted:grit");
+  border-color: transparent !important;
+}
+/* (over the lists' ragged sides, which hang into it) */
+html main.bg-background { position: relative; z-index: 1; background: transparent; }
+html main .flex-1.bg-background { background: transparent; }
+/* a word alone in the middle of the wall (nothing chosen yet) stands on a slab too */
+html main .flex-1.items-center.justify-center.text-sm { background: url("jollyboat-wanted:slab") center / min(500px, 100%) 86px no-repeat; }
+html main .flex-1.flex-col.items-center.justify-center.text-center { background: url("jollyboat-wanted:slab") center / min(500px, 100%) 200px no-repeat; }
+/* their edges: pictures of ink that hang over the wall, out of the way of the pointer */
+html .h-dvh .bg-card.border-r:not(.w-0)::after,
+html .h-dvh .bg-card.border-l:not(.w-0)::after,
+html main.bg-background > .h-12.border-b::after,
+html main .compose-container::before,
+html div:not(.relative) > .h-dvh.bg-background > .h-14.border-b::after {
+  content: '';
+  position: absolute;
+  z-index: -1; /* on the wall, under the messages */
+  pointer-events: none;
+}
+html .h-dvh .bg-card.border-r:not(.w-0)::after,
+html .h-dvh .bg-card.border-l:not(.w-0)::after {
+  top: 0; bottom: 0; left: 100%; width: 64px;
+  background: url("jollyboat-wanted:side") -28px 0 / 92px 2560px repeat-y;
+}
+html .h-dvh .bg-card.border-l:not(.w-0)::after { left: auto; right: 100%; transform: scaleX(-1); }
+/* (a settings screen's list scrolls, so its side is drawn by the row it stands in: 240 px) */
+@media (min-width: 768px) {
+  html div:not(.relative) > .h-dvh.bg-background > .relative:has(> nav.bg-background) { background: url("jollyboat-wanted:side") 212px 0 / 92px 2560px repeat-y; }
+}
+/* in a narrow window the lists are drawers: put away, with their sides */
+@media (width < 48rem) { html .h-dvh .bg-card.border-r.-translate-x-full::after { display: none; } }
+@media (width < 64rem) { html .h-dvh .bg-card.border-l.translate-x-full::after { display: none; } }
+html main.bg-background > .h-12.border-b, html main .compose-container, html div:not(.relative) > .h-dvh.bg-background > .h-14.border-b { position: relative; }
+html main.bg-background > .h-12.border-b::after,
+html div:not(.relative) > .h-dvh.bg-background > .h-14.border-b::after {
+  left: 0; right: 0; top: 100%; height: 120px;
+  background: url("jollyboat-wanted:drip") 0 -4px / 2560px 120px repeat-x;
+}
+html main .compose-container::before {
+  left: 0; right: 0; bottom: 100%; height: 110px;
+  background: url("jollyboat-wanted:wave") 0 0 / 2560px 110px repeat-x;
+}
+
+/* the line between the chat and the message box, which can be dragged: only when it is */
+html main .cursor-row-resize:not(:hover):not(:active) .bg-border { background: transparent; }
+
+/* the people in a call: smoked glass in front of the wall, their colour a breath of it */
+html main [class*="group/voice-user-card"] { background: rgba(10, 8, 5, 0.42); border: 0; border-radius: 0; }
+html main [class*="group/voice-user-card"] > .brightness-70 { opacity: 0.4; }
+html main [class*="group/voice-user-card"] [data-slot="avatar"] { box-shadow: 0 0 0 4px var(--w-ink); }
+html main [class*="group/voice-user-card"] [data-slot="avatar-fallback"] { font-size: 26px; }
+
+/* every group of messages: a slab of ink as wide as its words */
+html main .space-y-4 > div:has([data-testid="message-item"]) {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  max-width: calc(100% - 8px);
+  padding: 8px 26px 10px 12px;
+  margin-top: 16px;
+}
+html main .space-y-4 > div:has([data-testid="message-item"])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 0 solid transparent;
+  border-image: url("jollyboat-wanted:slab") 26 52 fill / 20px 34px / 6px 16px stretch;
+}
+
+/* ---- type -------------------------------------------------------------------------------- */
+
+html h1, html h2, html h3, html .text-2xl, html .text-3xl, html .text-4xl { font-family: var(--w-title); font-weight: 400; letter-spacing: 0.005em; color: var(--w-bone); }
+html [class*="text-muted"], html [class*="text-primary/"] { color: var(--w-dim); }
+html .tiptap.ProseMirror, html textarea, html input { font-family: var(--w-text); }
+html a { color: var(--w-bone); text-decoration: underline; text-decoration-color: var(--w-lock); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+html ::selection { background: var(--w-sun); color: var(--w-on-sun); }
+
+/* a part's title row: blackletter */
+html .h-dvh .bg-card.border-r > .h-12.border-b,
+html .h-dvh .bg-card.border-l > .h-12.border-b,
+html main.bg-background > .h-12.border-b,
+html div:not(.relative) > .h-dvh.bg-background > .h-14.border-b { font-family: var(--w-title); font-size: 22px; font-weight: 400; color: var(--w-bone); }
+html .h-dvh .bg-card.border-r > .h-12.border-b *,
+html .h-dvh .bg-card.border-l > .h-12.border-b * { font-weight: 400; font-size: 22px; }
+html div:not(.relative) > .h-dvh.bg-background > .h-14.border-b :is(h1, h2, span) { font-weight: 400; font-size: 26px; }
+html main.bg-background > .h-12.border-b :is(.text-xs, .text-sm) { font-family: var(--w-text); font-weight: 500; }
+/* inside the ink nothing paints over it */
+html .h-dvh .bg-card.border-r > *, html .h-dvh .bg-card.border-l > * { background-color: transparent; }
+html .border-r, html .border-l, html .border-b, html .border-t, html .border { border-color: var(--border); }
+
+/* ---- buttons: plates with stripes; the one to press a block of yellow paint ------------------ */
+
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))) {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: var(--w-plate-bg);
+  color: var(--w-bone);
+  box-shadow: none;
+  font-family: var(--w-wide);
+  font-weight: 400;
+  font-size: 12.5px;
+  transition: color 120ms, transform 120ms var(--w-ease);
+}
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))):hover:not(:disabled) { background: var(--w-plate-hot); color: #ffffff; }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))):active:not(:disabled) { transform: translate(1px, 2px); }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))):disabled { opacity: 1; color: var(--w-mute); }
+/* yellow paint; it goes a little over the button's edges (a border image, so nothing moves) */
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-primary,
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-destructive {
+  background: none;
+  border: 0 solid transparent;
+  border-image: url("jollyboat-wanted:block-sun") 0 fill / 0 / 5px 9px 6px stretch;
+  color: var(--w-on-sun);
+}
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-primary:hover:not(:disabled) { background: none; border-image-source: url("jollyboat-wanted:block-hot"); color: #000000; }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-primary svg { color: var(--w-on-sun); }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-primary:disabled { filter: grayscale(0.75) brightness(0.8); color: var(--w-on-sun); }
+/* what destroys something: red paint */
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-destructive { border-image-source: url("jollyboat-wanted:block-blood"); color: #0a0805; }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).bg-destructive:hover:not(:disabled) { background: none; color: #000000; filter: brightness(1.12); }
+html [class*="bg-[#ec4245]"] { background: var(--w-blood); color: #0a0805; }
+/* sharkord's ghost and icon buttons: no plate until hovered */
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).hover\:bg-accent:not(.bg-primary):not(.border):not(.bg-secondary),
+html [data-slot="icon-button"] { background: transparent; border: 0; box-shadow: none; }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))).hover\:bg-accent:not(.bg-primary):not(.border):not(.bg-secondary):hover:not(:disabled),
+html [data-slot="icon-button"]:hover { background: var(--w-plate2); color: #ffffff; }
+/* the call's own toggles while they are on (camera, screen share: green; muted, deafened: red) */
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot]))):is([class*="bg-green-500/"], [class*="bg-blue-500/"]) { background: #345800; color: var(--w-acid); }
+html :is([data-slot="button"], button:where(.inline-flex.whitespace-nowrap:not([data-slot])))[class*="bg-red-500/"] { background: #5a1505; color: #ff9a7a; }
+
+/* ---- fields: a dark well with marked corners; yellow brackets where you type ---------------- */
+
+html :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]),
+html div:has(> [class*="tiptap"][class*="relative"]) {
+  --c: var(--w-mute); --l: 8px; --t: 2px; --g: linear-gradient(var(--c) 0 0);
+  border: 0;
+  border-radius: 0;
+  background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l), var(--w-well);
+  background-repeat: no-repeat;
+  color: var(--w-bone);
+  box-shadow: inset 0 0 0 1px var(--w-edge);
+}
+html :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [data-slot="input"], [data-slot="select-trigger"]):focus-visible,
+html div:has(> [class*="tiptap"][class*="relative"]):focus-within { --c: var(--w-lock); --l: 14px; --t: 3px; outline: none; box-shadow: inset 0 0 0 1px var(--w-edge); }
+html input::placeholder, html textarea::placeholder { color: var(--w-dim); opacity: 0.8; }
+html .text-muted-foreground\/50 { color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); }
+html div:has(> [class*="tiptap"][class*="relative"]) { margin: 0 12px 12px; }
+html [data-slot="select-trigger"] { font-family: var(--w-wide); font-size: 12.5px; }
+
+/* switches: leaning, green when on; checks: a well with a yellow tick mark */
+html [data-slot="switch"] { border: 0; border-radius: 0; background: var(--w-well); box-shadow: inset 0 0 0 2px var(--w-edge); transform: skewX(-14deg); }
+html [data-slot="switch"][data-state="checked"] { background: #345800; }
+html [data-slot="switch-thumb"] { border-radius: 0; background: var(--w-mute); box-shadow: none; scale: 0.72; transition: translate 180ms var(--w-whip), transform 180ms var(--w-whip), background 120ms; }
+html [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] { background: var(--w-acid); }
+html [data-slot="checkbox"] { border: 0; border-radius: 0; background: var(--w-well); box-shadow: inset 0 0 0 2px var(--w-mute); }
+html [data-slot="checkbox"][data-state="checked"] { background: var(--w-sun); box-shadow: none; color: var(--w-on-sun); }
+html [data-slot="slider-track"] { border-radius: 0; height: 12px; background: rgba(246, 236, 210, 0.18); -webkit-mask: repeating-linear-gradient(-72deg, #000 0 5px, transparent 5.6px 8px); mask: repeating-linear-gradient(-72deg, #000 0 5px, transparent 5.6px 8px); }
+html [data-slot="slider-range"] { background: linear-gradient(90deg, #b97a00, var(--w-sunhi)); }
+html [data-slot="slider-thumb"] { width: 9px; height: 22px; border: 0; border-radius: 0; background: #ffffff; box-shadow: 0 0 0 2px #000000; transform: skewX(-18deg); }
+
+/* ---- floating: menus, popovers, dialogs, side panels: ink with torn edges --------------------- */
+
+/* (the formatting menu over selected text is a plain div on the body: it floats too) */
+html body > div.z-50.bg-card.shadow-md,
+html [data-slot="popover-content"], html [data-slot="dropdown-menu-content"], html [data-slot="context-menu-content"], html [data-slot="select-content"] {
+  border: 0;
+  border-radius: 0;
+  background: var(--w-ink);
+  box-shadow: 0 0 0 1px var(--w-edge), 0 14px 40px rgba(0, 0, 0, 0.6);
+}
+html [data-slot="dialog-content"], html [data-slot="alert-dialog-content"], html [data-slot="card"] {
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: none;
+  border-image: url("jollyboat-wanted:panel") 52 fill / 52px / 17px repeat;
+  box-shadow: none;
+}
+html [data-slot="sheet-content"] { border: 0; border-radius: 0; background: var(--w-ink) url("jollyboat-wanted:grit"); box-shadow: 0 0 40px rgba(0, 0, 0, 0.7); }
+html [data-slot="dialog-title"], html [data-slot="alert-dialog-title"], html [data-slot="sheet-title"], html [data-slot="card-title"] { font-family: var(--w-title); font-size: 30px; line-height: 1; font-weight: 400; letter-spacing: 0.005em; color: var(--w-bone); }
+html [data-slot="dialog-overlay"], html [data-slot="alert-dialog-overlay"], html [data-slot="sheet-overlay"] { background: rgba(4, 3, 2, 0.55); }
+html [data-slot="tooltip-content"] { border: 0; border-radius: 0; background: var(--w-sun); color: var(--w-on-sun); font-family: var(--w-wide); font-size: 12px; font-weight: 400; padding: 5px 10px; box-shadow: 0 0 0 2px var(--w-ink); }
+html [data-slot="tooltip-content"] svg { display: none; }
+/* menu items: the one under the pointer or the keys lit, with a yellow edge */
+html [data-slot="dropdown-menu-item"], html [data-slot="context-menu-item"], html [data-slot="select-item"], html [data-slot="dropdown-menu-sub-trigger"], html [data-slot="context-menu-sub-trigger"] { border-radius: 0; font-family: var(--w-wide); font-size: 12.5px; }
+html :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"], [data-slot="select-item"], [data-slot$="menu-sub-trigger"])[data-highlighted],
+html [data-slot="popover-content"] [role="option"][data-active] { background: var(--w-row-on); color: #ffffff; box-shadow: inset 4px 0 0 var(--w-lock); }
+html [data-slot$="menu-item"][data-variant="destructive"] { color: var(--w-warn); }
+html [data-slot="badge"] { border: 0; border-radius: 0; background: var(--w-plate2); color: var(--w-bone); font-family: var(--w-wide); font-weight: 400; font-size: 11px; }
+html [data-slot="badge"].bg-primary { background: var(--w-sun); color: var(--w-on-sun); }
+/* role badges: sharkord paints them in the role's own colour, text on a 12 % tint of it, which a
+   dark role colour turns unreadable here. they are the theme's own chip, and the role's colour is
+   a leaning mark in front of the name (it takes the colour from the badge's border, which keeps
+   it; the border itself is not drawn) */
+html [data-slot="badge"][style*="border-color"] { border-width: 0; gap: 7px; background: var(--w-plate2) !important; color: var(--w-bone); }
+html [data-slot="badge"][style*="border-color"] > span, html [data-slot="badge"][style*="border-color"] button { color: var(--w-bone) !important; }
+html [data-slot="badge"][style*="border-color"]::before { content: ''; flex: none; width: 7px; height: 11px; box-sizing: border-box; border: 6px solid; border-color: inherit; transform: skewX(-14deg); }
+html [data-slot="tabs-list"] { border-radius: 0; background: transparent; }
+html [data-slot="tabs-trigger"] { border: 0; border-radius: 0; font-family: var(--w-wide); font-size: 12.5px; font-weight: 400; color: var(--w-dim); }
+html [data-slot="tabs-trigger"][data-state="active"] { background: var(--w-row-on); color: #ffffff; box-shadow: inset 0 -3px 0 var(--w-lock); }
+html .rounded, html .rounded-sm, html .rounded-md, html .rounded-lg, html .rounded-xl { border-radius: 0; }
+
+/* ---- channels, members, messages ---------------------------------------------------------- */
+
+html [data-testid="channel-item"] { position: relative; border-radius: 0; font-family: var(--w-wide); font-size: 12.5px; }
+html [data-testid="left-sidebar"] button.w-full { font-family: var(--w-wide); font-size: 12.5px; }
+html [data-testid="left-sidebar"] button.w-full:hover { background: var(--w-row); color: #ffffff; }
+html [data-testid="category-item"] .text-xs.font-semibold { font-family: var(--w-wide); font-weight: 400; font-size: 11px; }
+html [data-testid="channel-item"]:not(.bg-accent):hover,
+html [data-testid="member-item"]:hover { background: var(--w-row); }
+html [data-testid="member-item"] { border-radius: 0; }
+/* the channel you are in: lit, in yellow brackets that snap on */
+html [data-testid="channel-item"].bg-accent, html [data-testid="left-sidebar"] button.w-full.bg-accent, html nav.bg-background button.bg-accent { background: var(--w-hot), var(--w-row-on); color: #ffffff; }
+html [data-testid="channel-item"].bg-accent :is(svg, span) { color: #ffffff; }
+html nav.bg-background button { position: relative; border-radius: 0; font-family: var(--w-wide); font-size: 12.5px; font-weight: 400; color: var(--w-dim); }
+html nav.bg-background button:not(.bg-accent):hover { background: var(--w-row); color: #ffffff; }
+html [data-testid="left-sidebar"] button.w-full.bg-accent { position: relative; }
+html [data-testid="channel-item"].bg-accent::after, html [data-testid="left-sidebar"] button.w-full.bg-accent::after, html nav.bg-background button.bg-accent::after {
+  --l: 9px; --t: 3px; --g: linear-gradient(var(--w-lock) 0 0);
+  content: ''; position: absolute; inset: -2px; pointer-events: none;
+  background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l);
+  background-repeat: no-repeat;
+  animation: w-snap 300ms var(--w-ease);
+}
+/* (the brackets snap on a little too big: that is nothing to scroll to) */
+html [data-testid="left-sidebar"] .overflow-y-auto, html nav.bg-background { overflow-x: hidden; }
+@keyframes w-snap { 0% { scale: 1.12; opacity: 0.35; } 45% { scale: 0.98; opacity: 1; filter: brightness(1.7); } 100% { scale: 1; } }
+/* a message under the pointer, and one that mentions you */
+html .hover\:bg-secondary\/50:hover { background: rgba(246, 236, 210, 0.07); }
+html .bg-primary\/5 { background: rgba(245, 167, 12, 0.2); }
+html .border-primary { border-color: var(--w-lock); }
+html [data-testid="unread-count"] { border-radius: 0; background: var(--w-blood); color: #0a0805; font-family: var(--w-wide); font-weight: 400; transform: skewX(-10deg); }
+
+/* avatars: square, like stickers */
+html [data-slot="avatar"], html [data-slot="avatar-image"], html [data-slot="avatar-fallback"] { border-radius: 0; }
+html [data-slot="avatar-fallback"] { background: var(--w-plate2); color: var(--w-bone); font-family: var(--w-wide); font-weight: 400; }
+/* presence: a leaning mark */
+html [data-testid="user-status"] { width: 7px; height: 11px; border: 2px solid var(--w-ink); box-sizing: content-box; border-radius: 0; transform: skewX(-14deg); background: var(--w-mute); }
+html [data-testid="user-status"][data-status="online"] { background: var(--w-acid); }
+html [data-testid="user-status"][data-status="idle"] { background: var(--w-sun); }
+html [data-testid="user-status"][data-status="dnd"], html [data-testid="user-status"][data-status="busy"] { background: var(--w-blood); }
+html [data-testid="member-item"]:has([data-status="offline"]) > span { color: var(--w-dim); }
+html [data-testid="member-item"]:has([data-status="offline"]) [data-slot="avatar"] { opacity: 0.6; }
+
+/* who is talking: green brackets round them, blinking quicker when louder */
+html [class*="speaking-effect-"]::before {
+  --t: min(4px, 8%); --l: min(30px, 38%); --g: linear-gradient(var(--w-acid) 0 0);
+  inset: -6px;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l);
+  background-repeat: no-repeat;
+  animation: none;
+}
+html .speaking-effect-medium::before { animation: w-blink 0.42s steps(2) infinite; }
+html .speaking-effect-high::before { --t: min(6px, 11%); animation: w-blink 0.24s steps(2) infinite; }
+@keyframes w-blink { 50% { opacity: 0.45; } }
+
+/* the places sharkord colours directly: the theme's own */
+html [class*="text-green-"], html [class*="text-emerald-"] { color: var(--w-acid); }
+html [class*="text-red-"], html [class*="text-rose-"], html .text-destructive { color: var(--w-warn); }
+html [class*="text-gray-"] { color: var(--w-dim); }
+html .bg-green-500, html .bg-green-600 { background: var(--w-acid); }
+html .bg-red-500 { background: var(--w-blood); color: #0a0805; }
+html .border-card { border-color: var(--w-ink); }
+
+/* where the keyboard is: green */
+html :focus-visible:not(input):not(textarea):not(.ProseMirror):not([data-slot="input"]):not([data-slot$="-item"]) { outline: 2px solid var(--w-acid); outline-offset: 2px; }
+
+/* ---- scrollbars, toasts --------------------------------------------------------------------- */
+
+/* (sharkord sets this on every element) */
+html body, html body * { scrollbar-color: var(--w-mute) transparent; }
+
+html [data-sonner-toast][data-styled="true"] {
+  border: 0 solid transparent !important;
+  border-radius: 0 !important;
+  background: none !important;
+  border-image: url("jollyboat-wanted:slab") 26 52 fill / 20px 34px / 8px 18px stretch !important;
+  color: var(--w-bone) !important;
+  box-shadow: none !important;
+  font-family: var(--w-wide);
+  font-weight: 400;
+}
+html [data-sonner-toast] [data-description] { color: var(--w-dim) !important; font-family: var(--w-text); }
+html [data-sonner-toast] [data-icon] { color: var(--w-acid); }
+
+/* ---- motion: quick, it hits and stands ------------------------------------------------------- */
+
+/* the ink comes in from its side */
+html .h-dvh .bg-card.border-r:not(.w-0) { animation: w-left 420ms var(--w-ease) backwards; }
+html .h-dvh .bg-card.border-l:not(.w-0) { animation: w-right 420ms var(--w-ease) 60ms backwards; }
+html main.bg-background > .h-12.border-b { animation: w-down 420ms var(--w-ease) backwards; }
+html main .compose-container { animation: w-up 420ms var(--w-ease) 60ms backwards; }
+@keyframes w-left { from { transform: translateX(-100%); } }
+@keyframes w-right { from { transform: translateX(100%); } }
+@keyframes w-down { from { transform: translateY(-100%); } }
+@keyframes w-up { from { transform: translateY(100%); } }
+@keyframes w-in { from { opacity: 0; transform: translateX(-10px) skewX(-4deg); } to { opacity: 1; transform: none; } }
+html [data-slot="popover-content"][data-state="open"], html [data-slot="dropdown-menu-content"][data-state="open"],
+html [data-slot="context-menu-content"][data-state="open"], html [data-slot="select-content"][data-state="open"] { animation: w-in 160ms var(--w-ease) both; }
+/* (a dialog is centred with translate: this moves it with transform) */
+html [data-slot="dialog-content"][data-state="open"], html [data-slot="alert-dialog-content"][data-state="open"] { animation: w-hit 260ms var(--w-ease) both; }
+@keyframes w-hit { from { opacity: 0; transform: translateX(-60px) skewX(-8deg); } to { opacity: 1; transform: none; } }
+html :is([data-slot="dialog-title"], [data-slot="alert-dialog-title"], [data-slot="sheet-title"]) { animation: w-flick 340ms steps(1) 120ms both; }
+@keyframes w-flick { 0% { opacity: 0; translate: 26px 0; } 22% { opacity: 0.9; translate: -9px 0; } 38% { opacity: 0.15; translate: 5px 0; } 56% { opacity: 1; translate: -2px 0; } 72% { opacity: 0.55; } 100% { opacity: 1; translate: 0 0; } }
+html div:not(.relative) > .h-dvh.bg-background { animation: w-fade 220ms ease-out backwards; }
+@keyframes w-fade { from { opacity: 0; } to { opacity: 1; } }
+/* the newest message slides in */
+html .space-y-4 > :last-child div.rounded-md:last-child > [data-testid="message-item"] { animation: w-in 260ms var(--w-ease) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  html *, html *::before, html *::after { animation: none !important; transition: none !important; }
+}

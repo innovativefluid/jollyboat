@@ -1,0 +1,242 @@
+/* the wanted look of the app's own pages, graffiti and street racing: a concrete wall in low
+   sun with the app's name sprayed on it behind (theme/wanted/scene.ts), and in front of it black
+   ink: panels with torn edges, a top bar that runs. Under every text is ink. Yellow corner
+   brackets mark what is chosen, a block of yellow paint the one thing to do, green what is on.
+   Titles in blackletter (Fatcap Black), controls in a wide sans (Fatcap Wide), the rest in
+   Barlow. One dark scheme for both colour modes: by day only the wall is brighter. The palettes
+   are the paint in the can. On while <html data-look="wanted">. */
+
+@font-face { font-family: 'Fatcap Black'; src: url('../fonts/FatcapBlack.ttf') format('truetype'); font-weight: 400 900; }
+@font-face { font-family: 'Fatcap Wide'; src: url('../fonts/FatcapWide.ttf') format('truetype'); font-weight: 400 900; }
+@font-face { font-family: 'Barlow'; src: url('../fonts/Barlow.ttf') format('truetype'); font-weight: 400 600; }
+@font-face { font-family: 'Barlow'; src: url('../fonts/BarlowBold.ttf') format('truetype'); font-weight: 700 900; }
+
+:root[data-look='wanted'] {
+  --wt-title: 'Fatcap Black', 'Barlow', serif;
+  --wt-wide: 'Fatcap Wide', 'Barlow', sans-serif;
+  --wt-font: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --wt-ink: #0a0805; --wt-plate: #1e1a12; --wt-plate2: #2b2519; --wt-well: #040302;
+  --wt-bone: #f6ecd2; --wt-dim: #c9bd9b; --wt-mute: #8a7f63; --wt-edge: rgba(246, 236, 210, 0.16);
+  --wt-sun: #f2b511; --wt-sunhi: #ffd84a; --wt-on-sun: #14110a;
+  --wt-lock: #f5a70c; --wt-blood: #e8370d; --wt-warn: #ff7a57; --wt-acid: #a0ee1c;
+  --wt-stripes: repeating-linear-gradient(-55deg, rgba(246, 236, 210, 0.11) 0 7px, transparent 7.6px 16px);
+  --wt-hot: repeating-linear-gradient(-55deg, rgba(245, 167, 12, 0.42) 0 7px, transparent 7.6px 16px);
+  --wt-fade: linear-gradient(90deg, var(--wt-plate) 34%, transparent);
+  --wt-whip: cubic-bezier(0.75, 0, 0.1, 1); --wt-ease: cubic-bezier(0.16, 0.9, 0.25, 1);
+  /* the lcd tokens, for the bits of the pages that use them directly */
+  --px: var(--wt-wide); --body: var(--wt-font);
+  --bg: var(--wt-ink); --panel: var(--wt-plate); --fg: var(--wt-bone); --dim: var(--wt-dim); --mute: var(--wt-mute);
+  --faint: var(--wt-well); --spark: var(--wt-sun);
+  --fg-rgb: 246, 236, 210; --dim-rgb: 201, 189, 155; --shadow: rgba(0, 0, 0, 0.5); --shadow-dim: rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+
+/* ---- the page ---------------------------------------------------------------------------- */
+
+[data-look='wanted'] body { background: var(--wt-ink); color: var(--wt-bone); font: 500 15px/1.45 var(--wt-font); }
+[data-look='wanted'] ::selection { background: var(--wt-sun); color: var(--wt-on-sun); }
+canvas.wanted { position: fixed; left: 0; top: 0; z-index: 0; }
+[data-look='wanted'] .page.enter { animation: wt-fade 260ms ease-out both; }
+@keyframes wt-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* the title: blackletter on ink that runs down the wall */
+[data-look='wanted'] .title-block { position: relative; isolation: isolate; gap: 4px; }
+[data-look='wanted'] .title-block::before {
+  content: ''; position: absolute; z-index: -1; left: -60px; width: calc(100vw + 120px); top: -60px; bottom: -112px; pointer-events: none;
+  background: url('../../../resources/wanted/kit/drip.webp') 120px 100% / 2560px 120px repeat-x, linear-gradient(var(--wt-ink), var(--wt-ink)) 0 0 / 100% calc(100% - 119px) no-repeat;
+}
+[data-look='wanted'] .title {
+  position: relative; width: fit-content;
+  font: 400 58px/0.95 var(--wt-title); letter-spacing: 0.005em; color: var(--wt-bone); text-shadow: none; text-transform: lowercase;
+}
+[data-look='wanted'] .title::before { content: none; }
+[data-look='wanted'] .page.enter .title { animation: wt-flick 340ms steps(1) 160ms both; }
+@keyframes wt-flick { 0% { opacity: 0; translate: 26px 0; } 22% { opacity: 0.9; translate: -9px 0; } 38% { opacity: 0.15; translate: 5px 0; } 56% { opacity: 1; translate: -2px 0; } 72% { opacity: 0.55; } 100% { opacity: 1; translate: 0 0; } }
+[data-look='wanted'] canvas.strip { height: 12px; }
+
+/* ---- panels: ink with torn edges ------------------------------------------------------------ */
+
+[data-look='wanted'] .panel {
+  position: relative;
+  background: none;
+  border: 0 solid transparent;
+  border-image: url('../../../resources/wanted/kit/panel.webp') 52 fill / 52px / 17px repeat;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+[data-look='wanted'] .panel.enter, [data-look='wanted'] .panel.enter.alt { animation: wt-panel-in 420ms var(--wt-ease) both; }
+@keyframes wt-panel-in { from { opacity: 0; transform: translateX(-34px) skewX(-3deg); } to { opacity: 1; transform: none; } }
+[data-look='wanted'] .panel-title { font: 400 31px/0.95 var(--wt-title); color: var(--wt-bone); letter-spacing: 0.005em; text-transform: lowercase; }
+[data-look='wanted'] .panel-title::before { content: none; }
+
+/* ---- buttons: plates with a stripe pattern; the one to press a block of yellow paint --------- */
+
+[data-look='wanted'] :is(.pill, .seg button) {
+  position: relative; isolation: isolate;
+  height: 34px;
+  padding: 0 18px 0 13px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--wt-bone);
+  font: 400 13px/1 var(--wt-wide);
+  text-shadow: none;
+  box-shadow: none;
+  transition: color 120ms, transform 120ms var(--wt-ease);
+}
+[data-look='wanted'] :is(.pill, .seg button)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: var(--wt-fade), var(--wt-stripes), var(--wt-plate);
+  -webkit-mask: url('../../../resources/wanted/kit/bar.webp') 0 0 / 900px 100%;
+  mask: url('../../../resources/wanted/kit/bar.webp') 0 0 / 900px 100%;
+}
+[data-look='wanted'] :is(.pill, .seg button):hover:not(:disabled) { color: #fff; transform: none; filter: none; box-shadow: none; }
+[data-look='wanted'] :is(.pill, .seg button):hover:not(:disabled)::before { background: var(--wt-fade), var(--wt-hot), var(--wt-plate2); }
+[data-look='wanted'] :is(.pill, .seg button):active:not(:disabled) { transform: translate(1px, 2px); }
+[data-look='wanted'] :is(.pill, .seg button):disabled { opacity: 1; color: var(--wt-mute); }
+[data-look='wanted'] :is(.pill, .seg button):focus-visible { outline: 2px solid var(--wt-acid); outline-offset: 3px; }
+[data-look='wanted'] .pill:not(.minor) { padding: 0 20px; color: var(--wt-on-sun); font-size: 14px; }
+[data-look='wanted'] .pill:not(.minor)::before {
+  inset: -5px -9px -6px;
+  background: url('../../../resources/wanted/kit/block-sun.webp') 0 0 / 100% 100% no-repeat;
+  -webkit-mask: none; mask: none;
+  transition: transform 120ms var(--wt-ease);
+}
+[data-look='wanted'] .pill:not(.minor):hover:not(:disabled) { color: #000; }
+[data-look='wanted'] .pill:not(.minor):hover:not(:disabled)::before { background: url('../../../resources/wanted/kit/block-hot.webp') 0 0 / 100% 100% no-repeat; transform: scale(1.03, 1.06); }
+[data-look='wanted'] .pill:not(.minor):disabled { color: var(--wt-on-sun); }
+[data-look='wanted'] .pill:not(.minor):disabled::before { filter: grayscale(0.75) brightness(0.8); }
+[data-look='wanted'] .pill.small { height: 29px; padding: 0 14px 0 10px; font-size: 12px; }
+/* a row of choices: the chosen one in brackets */
+[data-look='wanted'] .seg { gap: 7px; flex-wrap: wrap; }
+[data-look='wanted'] .seg button { color: var(--wt-dim); padding: 0 14px; }
+[data-look='wanted'] .seg button.on { color: #fff; background: none; }
+[data-look='wanted'] .seg button.on::before { background: linear-gradient(90deg, #3b301b 30%, transparent), var(--wt-hot), var(--wt-plate); }
+[data-look='wanted'] .seg button.on::after, [data-look='wanted'] .source.on::after, [data-look='wanted'] .tint.on::after {
+  --c: var(--wt-lock); --l: 10px; --t: 3px; --g: linear-gradient(var(--c) 0 0);
+  content: ''; position: absolute; inset: -3px; pointer-events: none;
+  background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l);
+  background-repeat: no-repeat;
+  animation: wt-snap 300ms var(--wt-ease) both;
+}
+@keyframes wt-snap { 0% { scale: 1.22; opacity: 0.35; } 45% { scale: 0.965; opacity: 1; filter: brightness(1.7); } 100% { scale: 1; } }
+
+/* ---- fields: a dark well, its corners; the brackets when you type --------------------------- */
+
+[data-look='wanted'] :is(input[type='text'], input[type='password'], input[type='url'], select) {
+  --c: var(--wt-mute); --l: 8px; --t: 2px; --g: linear-gradient(var(--c) 0 0);
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l), var(--wt-well);
+  background-repeat: no-repeat;
+  color: var(--wt-bone);
+  box-shadow: inset 0 0 0 1px var(--wt-edge);
+  font: 500 15px/1 var(--wt-font);
+}
+[data-look='wanted'] input::placeholder { color: var(--wt-dim); opacity: 0.8; }
+[data-look='wanted'] :is(input[type='text'], input[type='password'], input[type='url'], select):focus { --c: var(--wt-lock); --l: 13px; --t: 3px; outline: none; border: 0; box-shadow: inset 0 0 0 1px var(--wt-edge); }
+[data-look='wanted'] input:-webkit-autofill { -webkit-text-fill-color: var(--wt-bone); box-shadow: 0 0 0 100px var(--wt-well) inset; }
+[data-look='wanted'] .field > label { font: 400 13px/34px var(--wt-wide); color: var(--wt-dim); }
+[data-look='wanted'] .field > .control .note { font: 500 14px/1.4 var(--wt-font); color: var(--wt-dim); }
+
+/* ---- checks: a leaning switch, green when on ------------------------------------------------- */
+
+[data-look='wanted'] .check { font: 500 15px/1.4 var(--wt-font); color: var(--wt-bone); }
+[data-look='wanted'] .check input {
+  appearance: none; flex: none; position: relative;
+  width: 38px; height: 18px; margin: 2px 4px 0 2px;
+  border: 0; border-radius: 0; background: var(--wt-well); box-shadow: inset 0 0 0 2px var(--wt-edge);
+  transform: skewX(-14deg);
+  transition: background 120ms;
+}
+[data-look='wanted'] .check input::after { content: ''; position: absolute; left: 4px; top: 4px; width: 13px; height: 10px; background: var(--wt-mute); transition: left 180ms var(--wt-whip), background 120ms; }
+[data-look='wanted'] .check input:checked { background: #345800; }
+[data-look='wanted'] .check input:checked::after { left: 21px; background: var(--wt-acid); }
+[data-look='wanted'] .check input:focus-visible { outline: 2px solid var(--wt-acid); outline-offset: 3px; }
+
+/* ---- the slider: ticks like a rev counter ------------------------------------------------------ */
+
+[data-look='wanted'] .slider { height: 28px; }
+[data-look='wanted'] .slider::-webkit-slider-runnable-track {
+  height: 14px; border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(to right, var(--wt-sun) var(--fill, 50%), rgba(246, 236, 210, 0.18) var(--fill, 50%));
+  -webkit-mask: repeating-linear-gradient(-72deg, #000 0 6px, transparent 6.6px 9px);
+  mask: repeating-linear-gradient(-72deg, #000 0 6px, transparent 6.6px 9px);
+}
+[data-look='wanted'] .slider::-webkit-slider-thumb { appearance: none; width: 10px; height: 14px; margin: 0; border: 0; border-radius: 0; background: #fff; box-shadow: none; transform: skewX(-18deg); }
+[data-look='wanted'] .slider:focus-visible { outline: 2px solid var(--wt-acid); outline-offset: 3px; }
+
+/* ---- words ------------------------------------------------------------------------------- */
+
+[data-look='wanted'] .hint { font: 500 14px/1.4 var(--wt-font); color: var(--wt-dim); }
+[data-look='wanted'] .hint.good { color: var(--wt-acid); }
+[data-look='wanted'] .hint.bad { color: var(--wt-warn); }
+[data-look='wanted'] .hint.bad::first-letter { color: inherit; }
+[data-look='wanted'] .meta { font: 500 14px/1.4 var(--wt-font); color: var(--wt-dim); }
+[data-look='wanted'] button.link { color: var(--wt-bone); font: inherit; text-decoration: underline; text-decoration-color: var(--wt-lock); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+/* list rows: plates; the open one lit, in brackets */
+[data-look='wanted'] .item { position: relative; border: 0; border-radius: 0; padding: 7px 12px; gap: 10px; background: linear-gradient(90deg, rgba(30, 26, 18, 0.7), rgba(30, 26, 18, 0.15)); }
+[data-look='wanted'] .item:hover { background: linear-gradient(90deg, var(--wt-plate2), rgba(30, 26, 18, 0.35)); }
+[data-look='wanted'] .item .name { font: 400 14px/1.4 var(--wt-wide); }
+[data-look='wanted'] .item.on { background: linear-gradient(90deg, #3b301b, var(--wt-plate)); color: #fff; box-shadow: inset 4px 0 0 var(--wt-lock); }
+[data-look='wanted'] .item.on .meta { color: var(--wt-dim); }
+[data-look='wanted'] :is(.col, .grid)::-webkit-scrollbar { width: 10px; }
+[data-look='wanted'] :is(.col, .grid)::-webkit-scrollbar-track { background: transparent; }
+[data-look='wanted'] :is(.col, .grid)::-webkit-scrollbar-thumb { background: var(--wt-mute); border: 2px solid transparent; border-radius: 0; background-clip: content-box; }
+[data-look='wanted'] :is(.col, .grid)::-webkit-scrollbar-thumb:hover { background-color: var(--wt-lock); }
+
+/* the footer: a strip of ink */
+[data-look='wanted'] .footer {
+  position: relative; isolation: isolate; align-self: stretch;
+  padding: 5px 16px; background: none; border: 0; border-radius: 0;
+  font: 500 14px/22px var(--wt-font); color: var(--wt-dim);
+}
+[data-look='wanted'] .footer::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--wt-ink);
+  -webkit-mask: url('../../../resources/wanted/kit/bar.webp') 0 0 / 1800px 100%; mask: url('../../../resources/wanted/kit/bar.webp') 0 0 / 1800px 100%;
+}
+
+/* the toast: slapped on from the right, hazard stripes at its edge */
+[data-look='wanted'] .toast {
+  height: 46px; padding: 0 30px 0 52px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--wt-bone);
+  font: 400 15px/46px var(--wt-wide); isolation: isolate;
+}
+[data-look='wanted'] .toast::before {
+  content: ''; position: absolute; inset: -4px -12px -5px -8px; z-index: -1;
+  background: linear-gradient(90deg, transparent 44px, var(--wt-ink) 44px), repeating-linear-gradient(-45deg, var(--wt-sun) 0 11px, var(--wt-ink) 11px 22px);
+  -webkit-mask: url('../../../resources/wanted/kit/slab.webp') 0 0 / 100% 100% no-repeat; mask: url('../../../resources/wanted/kit/slab.webp') 0 0 / 100% 100% no-repeat;
+}
+
+/* the setup window's server lamps: a leaning mark */
+[data-look='wanted'] .dot { width: 8px; height: 13px; border: 0; border-radius: 0; background: var(--wt-mute); box-shadow: none; transform: skewX(-14deg); }
+[data-look='wanted'] .dot.ok { background: var(--wt-acid); }
+[data-look='wanted'] .dot.bad { background: var(--wt-blood); }
+[data-look='wanted'] .dot.bad::after { content: none; }
+
+/* the screen picker's sources */
+[data-look='wanted'] .source { position: relative; background: var(--wt-ink); border: 0; border-radius: 0; box-shadow: none; color: var(--wt-bone); }
+[data-look='wanted'] .source:hover { background: var(--wt-plate2); }
+[data-look='wanted'] .source.on { border: 0; box-shadow: none; background: #3b301b; }
+[data-look='wanted'] .source.on::after { --l: 20px; --t: 4px; inset: -6px; }
+[data-look='wanted'] .source img.thumb { border-radius: 0; }
+[data-look='wanted'] .source .label { font: 400 12px/1.3 var(--wt-wide); }
+
+/* the theme menu: a well, its list a plate */
+[data-look='wanted'] select { padding-right: 28px; }
+[data-look='wanted'] select::picker(select) { border: 0; border-radius: 0; padding: 6px; background: var(--wt-ink); box-shadow: 0 0 0 1px var(--wt-edge), 0 10px 30px rgba(0, 0, 0, 0.6); }
+[data-look='wanted'] select option { font: 400 13px/1 var(--wt-wide); padding: 9px 10px; border-radius: 0; color: var(--wt-bone); }
+[data-look='wanted'] select option:hover, [data-look='wanted'] select option:focus-visible { background: linear-gradient(90deg, #3b301b, var(--wt-plate)); color: #fff; outline: none; box-shadow: inset 4px 0 0 var(--wt-lock); }
+[data-look='wanted'] select option:checked { color: var(--wt-sunhi); }
+
+/* the cans: four stripes of paint */
+[data-look='wanted'] .tint { position: relative; border-radius: 0; }
+[data-look='wanted'] .tint .sw { border-radius: 0; overflow: hidden; }
+[data-look='wanted'] .tint.on::after { --l: 7px; --t: 2px; inset: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-look='wanted'] :is(.panel.enter, .page.enter, .page.enter .title), [data-look='wanted'] *::after { animation: none; transition: none; }
+  [data-look='wanted'] :is(.pill, .seg button, .check input), [data-look='wanted'] *::before { transition: none; }
+}

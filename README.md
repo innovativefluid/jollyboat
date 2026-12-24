@@ -45,7 +45,7 @@ Sharkord has its own desktop app now. Both load your servers' own web app; they 
 | Push-to-talk | Linux on Wayland | Windows, Linux with the shortcuts portal |
 | Tray | unread marker | voice state, unread, mute and deafen from the menu |
 | Voice overlay, pop-out stream | — | ✓ |
-| Themes | — | Jollyboat, Water, Retro, Pixel Sky, Christmas, your own CSS |
+| Themes | — | Jollyboat, Water, Retro, Pixel Sky, Christmas, Wanted, your own CSS |
 | Saving files behind a proxy login | — | ✓ |
 | Installs | Windows, macOS, Linux AppImage | Windows (also portable, ARM), Linux Flatpak and AppImage (x64, ARM), macOS |
 | Languages of the app itself | 8 | 3 |
@@ -54,7 +54,7 @@ A new Sharkord release can need a Jollyboat release before its desktop mode work
 
 ## Themes
 
-Pick one under **servers and settings**; Water, Retro, Pixel Sky and Christmas come in a few colours, picked with the little squares beside the theme menu. The app's own windows (the bar, the setup window, the overlay) follow along, and each theme has its own tray icon.
+Pick one under **servers and settings**; Water, Retro, Pixel Sky, Christmas and Wanted come in a few colours, picked with the little squares beside the theme menu. The app's own windows (the bar, the setup window, the overlay) follow along, and each theme has its own tray icon.
 
 - **Sharkord** — Sharkord as it is.
 - **Jollyboat** — an lcd look: pixel type for headings, pill buttons, presence you can tell apart at a glance, a few stepped animations.
@@ -62,6 +62,7 @@ Pick one under **servers and settings**; Water, Retro, Pixel Sky and Christmas c
 - **Retro** — a nineties desktop, in pink, in mint and sky blue, or in the classic grey. The sidebars, the chat and the member list are windows with gradient title bars on a pastel desktop; bevelled buttons, sunken fields, old scrollbars, pixel type. Gradients are dithered bands, as a sixteen-colour screen drew them, and everything moves in whole steps: dialogs zoom open through dotted frames over a dithered dark, tooltips and toasts dissolve in, side panels slide in, menus unroll, a title bar glints when the pointer comes into its window, marching ants go round what is under the pointer, new messages print themselves in, and whoever talks gets a blinking frame.
 - **Pixel Sky** — a calm sky over rolling hills, drawn on a real pixel grid: stars drift and twinkle, a shooting star crosses now and then, the moon shows tonight's real phase, and by day the sun is out with clouds. In the sunset colours the sun goes down behind the hills under a rose and gold sky, and at dusk the sky runs from indigo to a coral glow, with plum panels. The chat is open sky with every group of messages on its own little panel; the sidebars and fields are pixel panels with stepped corners and dithered shadows, in one ink and the study's own 5 × 7 pixel type. Everything fades by dithering, never by blending. Night with dark mode, day with light. In the setup window Pebble the frog hangs out on the hill; click it.
 - **Christmas** — the glossy, glowing Christmas of mid-2000s desktops ("Frutiger Jolly"), in red and green, in black and gold, or in snow. A scene runs behind everything: a deep glow, soft beams, bokeh drifting up, sparkles twinkling, and glass baubles on gold strings that sway and swing when the pointer brushes past them; pine branches with running lights, ribbons of light and spiral trees of sparkles in gold, two snowmen on a snowy hill in snow (by day the sun's rays, at night falling snow and a spiral tree of light). The sidebars, the chat's messages and the fields are tinted glass, the buttons glossy gel, the titles in Mountains of Christmas; in snow the panels wear snow on top.
+- **Wanted** — graffiti and street racing. Behind the chat is a concrete wall under an elevated road in low yellow sun, with wet asphalt, a burning drum and leaves drifting past, and the name of the channel you are in is sprayed on it in brush letters: go to another channel and the view whips along the wall while a can sprays the next name. In front of it everything is black ink with torn, splattered edges, titles in blackletter, buttons as blocks of yellow paint, brackets that snap onto what is chosen; whoever talks gets green ones. Four cans: rust, red, green and chrome. The wall is made of pictures instead of a live 3d scene, so it stays light next to a game, and it stands still without hardware graphics or with reduced motion.
 - **Custom** — your own CSS for the Sharkord page, read again whenever the file changes.
 
 ![The Water theme: light on the left, dark on the right](docs/water-theme.png)
@@ -79,6 +80,10 @@ Pick one under **servers and settings**; Water, Retro, Pixel Sky and Christmas c
 ![The Christmas theme: red and green, gold and snow](docs/christmas-theme.png)
 
 <sub>Christmas in red and green (left), gold (middle) and snow (right).</sub>
+
+![The Wanted theme: dark with the rust can on the left, light with the red one on the right](docs/wanted-theme.png)
+
+<sub>Wanted, dark with the rust can (left) and light with the red one (right).</sub>
 
 ## Install
 

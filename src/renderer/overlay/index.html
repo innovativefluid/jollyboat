@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="../theme/retro.css" />
     <link rel="stylesheet" href="../theme/sky.css" />
     <link rel="stylesheet" href="../theme/xmas.css" />
+    <link rel="stylesheet" href="../theme/wanted.css" />
     <style>
       /* the voice overlay: the lcd look on a see-through window. the background takes the opacity
          from the settings; text and the talking fill stay solid, with an outline in the
@@ -124,6 +125,17 @@
       [data-look='xmas'] .row.talking .self { color: var(--xm-on-gel); }
       [data-look='xmas'] .empty, [data-look='xmas'] .place { font: 500 12px/1.2 var(--xm-font); color: var(--xm-dim); }
       [data-look='xmas'] .place button { font: 700 12px/1 var(--xm-font); color: var(--xm-on-gel); border: 1px solid var(--xm-gel-edge); border-radius: 999px; padding: 5px 12px; background: var(--xm-gel); }
+      /* wanted: ink with torn edges (as see-through as set); whoever talks lit, with a green mark */
+      [data-look='wanted'] .card { background: none; border: 0; border-radius: 0; box-shadow: none; position: relative; isolation: isolate; padding: 8px 12px 10px; --outline: rgba(10, 8, 5, calc(1 - var(--alpha) * 0.5)); }
+      [data-look='wanted'] .card::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: var(--alpha); border: 0 solid transparent; border-image: url('../../../resources/wanted/kit/panel.webp') 52 fill / 26px / 4px repeat; }
+      [data-look='wanted'] .head { font: 400 19px/1 var(--wt-title); color: var(--wt-bone); }
+      [data-look='wanted'] .row { font: 500 14px/1.2 var(--wt-font); color: var(--wt-bone); border-radius: 0; }
+      [data-look='wanted'] .row .self, [data-look='wanted'] .row.quiet .who { color: var(--wt-dim); }
+      [data-look='wanted'] .dot { width: 7px; height: 11px; border: 0; border-radius: 0; background: var(--wt-mute); transform: skewX(-14deg); }
+      [data-look='wanted'] .row.talking { background: linear-gradient(90deg, #3b301b, rgba(30, 26, 18, 0.6)); color: #fff; }
+      [data-look='wanted'] .row.talking .dot { background: var(--wt-acid); box-shadow: none; }
+      [data-look='wanted'] .empty, [data-look='wanted'] .place { font: 500 13px/1.2 var(--wt-font); color: var(--wt-dim); }
+      [data-look='wanted'] .place button { font: 400 12px/1 var(--wt-wide); color: var(--wt-on-sun); border: 0; border-radius: 0; padding: 7px 14px; background: url('../../../resources/wanted/kit/block-sun.webp') 0 0 / 100% 100% no-repeat; }
       [data-look='sky'] .card {
         background: rgba(var(--sk-panel-rgb, 251, 253, 255), max(var(--alpha), 0.0));
         background-clip: padding-box; border: 0; border-radius: 0; padding: 4px 6px 8px;

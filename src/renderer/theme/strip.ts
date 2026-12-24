@@ -3,7 +3,8 @@
 // without webgl2 (html.no-gl) is it drawn here, as a flat tube. retro: an old progress bar whose
 // blocks march along, eight steps a second. sky: the study's starline, mute dots 6 apart with a
 // small warm star running along that lifts the dots it passes. christmas: a glossy gel tube with
-// candy-cane stripes sliding along it (the palette's two colours, --xm-cane-a / -b).
+// candy-cane stripes sliding along it (the palette's two colours, --xm-cane-a / -b). wanted: a rev
+// counter of slanted ticks, yellow up to where the engine turns, red at the end.
 
 import { lcdScheme } from './scheme';
 import { css, waterTokens } from './water/tokens';
@@ -25,11 +26,11 @@ export const createStrip = (canvas: HTMLCanvasElement) => {
 
   const lookNow = () => {
     const l = document.documentElement.dataset.look;
-    return l === 'water' || l === 'retro' || l === 'sky' || l === 'xmas' ? l : 'lcd';
+    return l === 'water' || l === 'retro' || l === 'sky' || l === 'xmas' || l === 'wanted' ? l : 'lcd';
   };
   const resize = () => {
     look = lookNow();
-    if (look === 'water' || look === 'retro' || look === 'sky' || look === 'xmas') {
+    if (look !== 'lcd') {
       dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round((canvas.clientWidth || 300) * dpr);
       canvas.height = Math.round((canvas.clientHeight || 9) * dpr);
@@ -90,6 +91,40 @@ export const createStrip = (canvas: HTMLCanvasElement) => {
     ctx.beginPath();
     ctx.roundRect(0.5, 0.5, w - 1, h - 1, r);
     ctx.stroke();
+  };
+
+  // wanted: ticks 6 px wide, 10 apart, leaning; the needle idles low and now and then goes up
+  // through three gears
+  const revs = (t: number) => {
+    const w = canvas.width / dpr;
+    const h = canvas.height / dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const u = t % 9;
+    const idle = 0.17 + 0.012 * Math.sin(t * 23) + 0.02 * Math.sin(t * 2.3);
+    let v = idle;
+    if (u > 5) {
+      const gear = Math.min(2, Math.floor((u - 5) / 1.05));
+      const k = (u - 5 - gear * 1.05) / 1.05;
+      const top = [0.82, 0.92, 1][gear];
+      v = k < 0.9 ? 0.34 + (top - 0.34) * (1 - Math.pow(1 - Math.min(1, k / 0.9), 1.8)) : top - (top - 0.34) * ((k - 0.9) / 0.1);
+      if (u > 8.15) v = idle + (1 - idle) * Math.pow(1 - Math.min(1, (u - 8.15) / 0.85), 2);
+    }
+    if (reduce.matches) v = 0.62;
+    const n = Math.floor((w - h * 0.32) / 10);
+    for (let i = 0; i < n; i++) {
+      const s = i / n;
+      ctx.fillStyle = s > v ? 'rgba(246, 236, 210, 0.17)' : s > 0.84 ? '#e8370d' : s > 0.45 ? '#ffd84a' : '#f2b511';
+      const x = i * 10;
+      const lean = h * 0.32;
+      ctx.beginPath();
+      ctx.moveTo(x + lean, 0);
+      ctx.lineTo(x + lean + 6, 0);
+      ctx.lineTo(x + 6, h);
+      ctx.lineTo(x, h);
+      ctx.closePath();
+      ctx.fill();
+    }
   };
 
   const tube = (t: number) => {
@@ -203,6 +238,12 @@ export const createStrip = (canvas: HTMLCanvasElement) => {
     if (look === 'xmas') {
       cane(t);
       window.setTimeout(() => requestAnimationFrame(frame), 33);
+      return;
+    }
+
+    if (look === 'wanted') {
+      revs(t);
+      window.setTimeout(() => requestAnimationFrame(frame), reduce.matches ? 500 : 30);
       return;
     }
 

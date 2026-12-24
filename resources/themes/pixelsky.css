@@ -170,7 +170,7 @@ html .h-dvh > .bg-card.border-b { margin: 10px 12px 0 10px; width: calc(100% - 2
 html .h-dvh .bg-card.border-r:not(.w-0) { margin: 10px 0 12px 10px; height: auto; overflow: hidden; }
 html .h-dvh .bg-card.border-l:not(.w-0) { margin: 10px 12px 12px 0; height: auto; overflow: hidden; }
 html main.bg-background { margin: 10px 12px 12px 10px; overflow: hidden; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-html main.bg-background .bg-background { background: transparent; }
+html main.bg-background .flex-1.bg-background { background: transparent; }
 html main.bg-background > .h-12.border-b { margin: 0 0 6px; }
 /* a group of messages: a panel as wide as its words, a little apart from the next */
 html main .space-y-4 > div:has([data-testid="message-item"]) { width: fit-content; max-width: calc(100% - 8px); padding: 6px 14px 8px 8px; margin-top: 10px; }
@@ -352,6 +352,8 @@ html [data-testid="member-item"]:has([data-status="offline"]) [data-slot="avatar
 html [data-testid="member-item"]:has([data-status="offline"]) [data-slot="avatar-fallback"] { mask: var(--s-d8); }
 
 /* who is talking: marching ants in the warm light round them, quicker when louder */
+/* (sharkord's own green glow is a ::before) */
+html [class*="speaking-effect-"]::before { content: none; }
 html .speaking-effect-low, html .speaking-effect-medium, html .speaking-effect-high { box-shadow: none; outline: 2px dashed var(--s-focus); outline-offset: 2px; animation: none; }
 html .speaking-effect-medium { animation: s-ants 0.5s steps(2, jump-none) infinite; }
 html .speaking-effect-high { animation: s-ants 0.25s steps(2, jump-none) infinite; }
@@ -381,7 +383,8 @@ html ::-webkit-scrollbar-track { background: transparent; }
 html ::-webkit-scrollbar-thumb { background: var(--s-edge); border-radius: 0; border: 2px solid transparent; background-clip: content-box; }
 html ::-webkit-scrollbar-thumb:hover { background-color: var(--s-ink); }
 html ::-webkit-scrollbar-corner { background: transparent; }
-html body { scrollbar-color: auto; }
+/* (sharkord sets these on every element, and then none of the above counts) */
+html body, html body * { scrollbar-color: auto; scrollbar-width: auto; }
 
 /* ---- toasts: filled pills that pop up from below ---------------------------------------------- */
 

@@ -1,7 +1,8 @@
 // particles. the lcd look: bursts of dots and 3-cell rings, snapped to the 5 px cell grid. the
 // water look: fizz as in the design study (Sparks.qml): glass bubble sprites that burst out,
 // float up, wander and shrink, with a third as many twinkles. the retro look: pixel hearts and
-// four-point stars that pop out and fall, in the theme's pinks. the look of a burst is decided
+// four-point stars that pop out and fall, in the theme's pinks. wanted: drops of paint that fly
+// off and fall. the look of a burst is decided
 // when it starts.
 
 import { isDark, lcdScheme } from './scheme';
@@ -26,6 +27,8 @@ type TParticle = {
   rot?: number;
   spin?: number;
   wander?: number;
+  /** wanted: a drop of paint this wide, drawn along its way */
+  drop?: number;
   /** retro: a pixel heart or star, in one of the theme's colours */
   pixel?: 'heart' | 'star';
   colour?: string;
@@ -39,6 +42,8 @@ const RETRO_GREEN = { light: ['#19a974', '#6fdfb2', '#5a9cf0', '#ffffff'], dark:
 const RETRO_GREY = { light: ['#000080', '#1084d0', '#808080', '#ffffff'], dark: ['#3a6ea5', '#8ab4e8', '#b0b0b6', '#ececec'] };
 
 const water = () => document.documentElement.dataset.look === 'water';
+const PAINT = ['#f2b511', '#ffd84a', '#e8370d', '#f6ecd2', '#0a0805'];
+const wanted = () => document.documentElement.dataset.look === 'wanted';
 const retro = () => document.documentElement.dataset.look === 'retro';
 const image = (src: string) => {
   const img = new Image();
@@ -111,6 +116,23 @@ export const createSparks = (canvas: HTMLCanvasElement) => {
         continue;
       }
 
+      if (p.drop !== undefined) {
+        p.vx -= p.vx * 1.6 * dt;
+        p.vy += (900 - p.vy * 1.6) * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+        ctx.strokeStyle = p.colour!;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = p.drop;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.018, p.y - p.vy * 0.018);
+        ctx.stroke();
+        continue;
+      }
+
       p.vx -= p.vx * 1.2 * dt;
       p.vy = p.vy - p.vy * 1.2 * dt + 90 * dt;
       p.x += p.vx * dt;
@@ -170,6 +192,16 @@ export const createSparks = (canvas: HTMLCanvasElement) => {
   };
 
   const burst = (x: number, y: number, n: number) => {
+    if (wanted()) {
+      for (let i = 0; i < n * 2 + 4; i++) {
+        const angle = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.5;
+        const speed = 120 + Math.random() * 330;
+        const size = 1.2 + Math.random() * Math.random() * 5;
+        particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 0.45 + Math.random() * 0.4, age: 0, ring: false, spark: false, drop: size, colour: PAINT[i % PAINT.length] });
+      }
+      kick();
+      return;
+    }
     if (retro()) {
       const pal = document.documentElement.dataset.palette;
       const set = pal === 'green' ? RETRO_GREEN : pal === 'grey' ? RETRO_GREY : RETRO;

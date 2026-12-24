@@ -10,16 +10,18 @@ import { createSky, skyScheme } from './sky/sky';
 import { createXmasScene } from './christmas/scene';
 import { createSparks } from './sparks';
 import { createStrip } from './strip';
+import { createWantedScene } from './wanted/scene';
+import type { TPaint } from './wanted/letters';
 import { createWater, type TWater } from './water/engine';
 import { createGlassDom, type TGlassDom } from './water/glass-dom';
 import { waterTokens } from './water/tokens';
 
-type TLook = 'lcd' | 'water' | 'retro' | 'sky' | 'xmas';
+type TLook = typeof window.shell.look;
 type TBackdrop = { stop: () => void; water?: TWater; dom?: TGlassDom };
 
 // the hook a toast uses to make its bubble jiggle when it pops in
 let onToast: ((el: Element) => void) | null = null;
-// the pixel sky's shooting star at a point (open sky clicked)
+// the pixel sky's shooting star at a point (open sky clicked); the wall sprayed anew somewhere else
 let skyWish: ((x: number, y: number) => void) | null = null;
 const allowSoftGl = () => {
   try {
@@ -31,7 +33,7 @@ const allowSoftGl = () => {
 
 const lookNow = (): TLook => {
   const look = document.documentElement.dataset.look;
-  return look === 'water' || look === 'retro' || look === 'sky' || look === 'xmas' ? look : 'lcd';
+  return look === 'water' || look === 'retro' || look === 'sky' || look === 'xmas' || look === 'wanted' ? look : 'lcd';
 };
 
 export const bootTheme = ({ boat = false, fps, pool }: { boat?: boolean; fps?: { focused: number; blurred: number }; pool?: () => { view: [number, number]; offset: [number, number] } } = {}) => {
@@ -122,6 +124,50 @@ export const bootTheme = ({ boat = false, fps, pool }: { boat?: boolean; fps?: {
           window.removeEventListener('pointermove', move);
         }
       };
+    } else if (look === 'wanted') {
+      // a wall under the elevated road with the app's name sprayed on it (the picker and the
+      // prompt: down the road, no word)
+      onToast = null;
+      canvas.className = 'wanted';
+      const dark = matchMedia('(prefers-color-scheme: dark)');
+      const scene = createWantedScene(canvas, {
+        load: async (name) => new Blob([await window.shell.wanted(name)]),
+        paint: () => (document.documentElement.dataset.palette ?? 'rust') as TPaint,
+        dark: () => {
+          const t = document.documentElement.dataset.theme;
+          return t ? t === 'dark' : dark.matches;
+        },
+        focused: () => document.hasFocus()
+      });
+      if (!scene) {
+        // no webgl2: the page's plain ink
+        canvas.remove();
+        return;
+      }
+      // in the setup window the wall is open under the list of servers
+      const open = () => {
+        const col = boat ? document.querySelector('.col') : null;
+        const r = col?.getBoundingClientRect();
+        if (r) scene.open(r.left, r.width);
+      };
+      open();
+      scene.go(boat ? 'Jollyboat' : null);
+      const move = (e: PointerEvent) => scene.pointer(e.clientX, e.clientY);
+      const changed = () => scene.refresh();
+      window.addEventListener('pointermove', move, { passive: true });
+      window.addEventListener('resize', open);
+      dark.addEventListener('change', changed);
+      if (boat) skyWish = () => scene.again();
+      // for tuning from devtools: window.__wantedCost()
+      Object.assign(window, { __wantedCost: () => scene.cost() });
+      backdrop = {
+        stop: () => {
+          scene.stop();
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('resize', open);
+          dark.removeEventListener('change', changed);
+        }
+      };
     } else if (look === 'retro') {
       // the retro desktop: a pattern, scattered pixel hearts and stars, the boat as an icon
       onToast = null;
@@ -177,7 +223,7 @@ export const bootTheme = ({ boat = false, fps, pool }: { boat?: boolean; fps?: {
       poke(panel, e, 0.55);
       return;
     }
-    // a tap on open sky: a shooting star
+    // a tap on open sky: a shooting star; on the open wall: the name again, on the next one
     if (skyWish && !target.closest('button, input, label, select, .panel, .footer, .title-block, .toast, a')) {
       skyWish(e.clientX, e.clientY);
       return;

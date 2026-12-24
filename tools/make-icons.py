@@ -17,6 +17,8 @@ The tray has one set per theme, each from the theme's dark scheme (resources/tra
             star-white at rest and the warm focus light while you talk
 - water     the Water theme: a smooth glass tile of deep water with a glass boat on two waves,
             drawn at 8x and scaled down for every size (not pixel art)
+- wanted    the Wanted theme: a boat of brush strokes on a patch of ink with torn edges, the
+            hull in yellow paint, three red slashes for water; the sail goes green while you talk
 States: normal, voice (in a call: the sail hollow), talking (the sail lit / full of water),
 muted (a bar across), deafened (a cross), each also -unread (a dot / bubble top left), and
 overlay-unread (the windows taskbar overlay).
@@ -26,6 +28,7 @@ import struct
 from pathlib import Path
 
 import math
+import random
 
 from PIL import Image, ImageDraw
 
@@ -358,6 +361,95 @@ def tray_water(out, C):
     o.resize((16, 16), Image.LANCZOS).save(out / 'overlay-unread.png')
 
 
+# ---- tray: the wanted set ------------------------------------------------------------------------
+# brush strokes on ink, drawn like the water's: at 8x in a 32-unit square, then scaled down
+
+W_INK, W_BONE, W_SUN, W_SUNLO = hexc('#0a0805'), hexc('#f6ecd2'), hexc('#ffd84a'), hexc('#d08a00')
+W_BLOOD, W_ACID, W_ACIDLO = hexc('#e8370d'), hexc('#c4ff52'), hexc('#7fce0a')
+
+
+def wanted_icon(n, state, unread):
+    ss = 8
+    S = n * ss
+    u = S / 32.0
+    R = random.Random(7)
+
+    def P(pts):
+        return [(x * u, y * u) for (x, y) in pts]
+
+    img = Image.new('RGBA', (S, S), CLEAR)
+    d = ImageDraw.Draw(img)
+    # the patch: a leaning square, its edges torn (a little less where a pixel is big)
+    rough = 0.75 if n >= 24 else 0.35
+    corners = [(2.6, 1.2), (31.0, 1.2), (29.4, 30.8), (1.0, 30.8)]
+    edge = []
+    for i in range(4):
+        (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
+        for k in range(14):
+            t = k / 14
+            edge.append((x0 + (x1 - x0) * t + R.uniform(-rough, rough), y0 + (y1 - y0) * t + R.uniform(-rough, rough)))
+    d.polygon(P(edge), fill=W_INK)
+
+    # water: three quick slashes
+    for (x0, y0, x1, y1, w) in ((4.0, 27.6, 27.6, 25.8, 2.0), (9.0, 29.6, 25.0, 28.6, 1.3)) if n >= 24 else ((4.0, 28.0, 27.6, 26.6, 2.6),):
+        m = ((x0 + x1) / 2, (y0 + y1) / 2)
+        d.polygon(P([(x0, y0), (m[0], m[1] - w / 2), (x1, y1), (m[0], m[1] + w / 2)]), fill=W_BLOOD)
+
+    def paint(pts, top, bottom, y0, y1):
+        m = shape_mask((S, S), lambda k: k.polygon(P(pts), fill=255))
+        img.paste(vgradient((S, S), top, bottom, y0 / 32, y1 / 32), (0, 0), m)
+
+    # the hull: one fat stroke, cut at a slant
+    paint([(2.8, 17.4), (29.6, 15.6), (25.2, 23.4), (8.4, 24.2)], W_SUN, W_SUNLO, 16, 24)
+    # the sail: a stroke down and one across; hollow in a call
+    sail = [(15.6, 2.4), (25.8, 13.2), (13.8, 14.6)]
+    if state == 'talking':
+        paint(sail, W_ACID, W_ACIDLO, 3, 14)
+    else:
+        ImageDraw.Draw(img).polygon(P(sail), fill=W_BONE)
+        if state != 'normal':
+            cx, cy = sum(p[0] for p in sail) / 3, sum(p[1] for p in sail) / 3
+            k = 0.42 if n >= 24 else 0.3
+            ImageDraw.Draw(img).polygon(P([(cx + (x - cx) * k, cy + (y - cy) * k) for x, y in sail]), fill=W_INK)
+    ImageDraw.Draw(img).polygon(P([(12.9, 3.6), (10.0, 14.8), (6.6, 15.2)]), fill=W_BONE if state != 'talking' else W_ACID)
+
+    # muted: a red slash across; deafened: two
+    def slash(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        nx, ny = -dy / length, dx / length
+        for w, c in ((3.6 if n >= 24 else 4.2, W_INK), (2.0 if n >= 24 else 2.4, W_BLOOD)):
+            d2 = ImageDraw.Draw(img)
+            d2.polygon(P([a, (a[0] + dx * 0.3 + nx * w, a[1] + dy * 0.3 + ny * w), b, (a[0] + dx * 0.6 - nx * w, a[1] + dy * 0.6 - ny * w)]), fill=c)
+
+    if state in ('muted', 'deafened'):
+        slash((3.0, 29.6), (30.0, 2.4))
+    if state == 'deafened':
+        slash((2.6, 2.4), (29.6, 29.6))
+
+    # unread: a red mark in the corner
+    if unread:
+        for g, c in ((1.7, W_INK), (0.0, W_BLOOD)):
+            ImageDraw.Draw(img).polygon(P([(3.4 - g, 1.0 - g), (12.6 + g, 1.0 - g), (10.6 + g, 11.4 + g), (1.4 - g, 11.4 + g)]), fill=c)
+    return img.resize((n, n), Image.LANCZOS)
+
+
+def tray_wanted(out):
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ('normal', 'voice', 'talking', 'muted', 'deafened'):
+        for suffix, unread in (('', False), ('-unread', True)):
+            wanted_icon(32, name, unread).save(out / f'{name}{suffix}.png')
+            ico([wanted_icon(n, name, unread) for n in (16, 24, 32, 64)], out / f'{name}{suffix}.ico')
+    wanted_icon(256, 'normal', False).save(out / 'app.png')
+    ico([wanted_icon(n, 'normal', False) for n in (16, 24, 32, 48, 64, 128, 256)], out / 'app.ico')
+    S = 16 * 8
+    o = Image.new('RGBA', (S, S), CLEAR)
+    for g, c in ((0.0, W_INK), (1.6, W_BLOOD)):
+        k = S / 16
+        ImageDraw.Draw(o).polygon([(x * k, y * k) for x, y in ((4 + g, 1 + g), (15.6 - g, 1 + g), (12 - g, 15 - g), (0.4 + g, 15 - g))], fill=c)
+    o.resize((16, 16), Image.LANCZOS).save(out / 'overlay-unread.png')
+
+
 def main():
     big = stamp(glass(32, 2, 6, 5), 'icon-32.txt', 2)
     small = stamp(glass(16, 1, 3, 2), 'icon-16.txt', 1)
@@ -377,6 +469,7 @@ def main():
         tray_pixel(tray / name, colours)
     for name, colours in WATER_SETS.items():
         tray_water(tray / name, colours)
+    tray_wanted(tray / 'wanted')
     print('icons written')
 
 

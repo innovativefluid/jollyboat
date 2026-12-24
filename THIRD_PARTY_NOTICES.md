@@ -18,6 +18,9 @@ Jollyboat is MIT licensed (`LICENSE`). It ships with the following third-party w
 | [Nunito](https://github.com/googlefonts/nunito) | SIL OFL 1.1 (`src/renderer/fonts/OFL-Nunito.txt`) | typeface of the Water and Christmas themes (Latin and Latin Extended subset) |
 | [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) | SIL OFL 1.1 (`src/renderer/fonts/OFL-DotGothic16.txt`) | typeface of the Retro theme (Latin subset) |
 | [Mountains of Christmas](https://fonts.google.com/specimen/Mountains+of+Christmas) (bold) | Apache-2.0 (`src/renderer/fonts/LICENSE-MountainsOfChristmas.txt`) | title typeface of the Christmas theme (Latin subset, from @fontsource/mountains-of-christmas) |
+| Fatcap Black, made from [Pirata One](https://fonts.google.com/specimen/Pirata+One) | SIL OFL 1.1 (`src/renderer/fonts/OFL-PirataOne.txt`) | title typeface of the Wanted theme: a modified version, wider and heavier, under its own name (`tools/make-wanted-font.py`) |
+| Fatcap Wide, made from [Anybody](https://github.com/Etcetera-Type-Co/Anybody) | SIL OFL 1.1 (`src/renderer/fonts/OFL-Anybody.txt`) | typeface of the Wanted theme's controls: one width and weight of it, under its own name |
+| [Barlow](https://github.com/jpt/barlow) | SIL OFL 1.1 (`src/renderer/fonts/OFL-Barlow.txt`) | text typeface of the Wanted theme (Latin and Latin Extended subset) |
 
 ## Protocols and services
 
@@ -27,4 +30,4 @@ Jollyboat is MIT licensed (`LICENSE`). It ships with the following third-party w
 
 ## Build tools (not shipped)
 
-electron-builder (MIT), electron-vite (MIT), Vite (MIT), TypeScript (Apache-2.0), Pillow for the icon script (MIT-CMU), fontTools for the Nunito subset and the Mountains of Christmas conversion (MIT), SciPy for the Water theme's caustic tiles (BSD-3-Clause).
+electron-builder (MIT), electron-vite (MIT), Vite (MIT), TypeScript (Apache-2.0), Pillow for the icon script (MIT-CMU), fontTools for the Nunito subset and the Mountains of Christmas conversion (MIT), skia-pathops for the Wanted theme's lettering (BSD-3-Clause), SciPy for the Water theme's caustic tiles (BSD-3-Clause).

@@ -4,13 +4,15 @@
 // server page's own scheme on top of that.
 
 import { nativeTheme, webContents } from 'electron';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { isOwnPageUrl } from './paths';
 import { isTinted, type TLook, type TPalette } from '../shared/types';
 import { findServerByUrl, getSettings } from './settings';
 
 export const currentLook = (): TLook => {
   const { theme } = getSettings();
-  return theme === 'water' ? 'water' : theme === 'retro' ? 'retro' : theme === 'pixelsky' ? 'sky' : theme === 'christmas' ? 'xmas' : 'lcd';
+  return theme === 'water' ? 'water' : theme === 'retro' ? 'retro' : theme === 'pixelsky' ? 'sky' : theme === 'christmas' ? 'xmas' : theme === 'wanted' ? 'wanted' : 'lcd';
 };
 
 /** the current theme's colours, picked beside the theme menu (lcd has none: blue, unused) */
@@ -35,10 +37,20 @@ export const windowBackground = (dark = nativeTheme.shouldUseDarkColors) => {
   // the pixel sky: the top of its sky, night or day
   if (look === 'sky') return palette === 'sunset' ? (dark ? '#100a2c' : '#d9577f') : dark ? '#070920' : '#3e8ee4';
   if (look === 'xmas') return BACKGROUNDS.christmas[palette as 'classic']?.[dark ? 1 : 0] ?? BACKGROUNDS.christmas.classic[dark ? 1 : 0];
+  // wanted: ink, by day and by night
+  if (look === 'wanted') return '#0a0805';
   return dark ? '#18201c' : '#a6b08a';
 };
 
-/** tells every open page of ours, and saved server pages whether the water (or the pixel sky, or christmas) runs behind them */
+/** one of the pictures the Wanted theme's wall is made of (resources/wanted), for a page of ours
+ *  or a saved server's */
+export const wantedPicture = async (url: string, name: unknown) => {
+  if (!isOwnPageUrl(url) && !findServerByUrl(url)) throw new Error('not allowed from this page');
+  if (typeof name !== 'string' || !/^(?:(?:wall|yard|pit|lane)(?:-light|-paint)?|cans)$/.test(name)) throw new Error('no such picture');
+  return readFile(join(__dirname, `../../resources/wanted/${name}.webp`));
+};
+
+/** tells every open page of ours, and saved server pages which scene (the water, the pixel sky, christmas, the wall) runs behind them */
 export const broadcastLook = () => {
   const look = currentLook();
   const palette = currentPalette();

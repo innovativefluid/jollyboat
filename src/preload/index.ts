@@ -9,6 +9,7 @@ import type { TBarState, TOverlayState, TPickerResult, TServerInput, TSettings, 
 import { startPageWater } from './water';
 import { startPageSky } from './sky';
 import { startPageXmas } from './christmas';
+import { startPageWanted } from './wanted';
 import { startSaveButtons } from './save-buttons';
 import { exposeDesktopBridge } from './desktop-bridge';
 import { patchPage, type TPageApp } from './page-patch';
@@ -83,7 +84,8 @@ if (boot.ownPage) {
     look: boot.look,
     onLook: (cb: (look: TLook) => void) => {
       lookListeners.push(cb);
-    }
+    },
+    wanted: (name: string) => ipcRenderer.invoke('shell:wanted', name) as Promise<Uint8Array>
   };
   const byPage = {
     launcher: {
@@ -607,12 +609,12 @@ if (boot.isSavedServer) {
   if (document.documentElement) watchPlaying();
   else window.addEventListener('DOMContentLoaded', watchPlaying, { once: true });
 
-  // the pixel sky and christmas themes: their scene behind the page (rests with the water's
+  // the pixel sky, christmas and wanted themes: their scene behind the page (rests with the water's
   // rules: hidden tab, a game)
-  type TScene = { stop: () => void; rest: (on: boolean) => void };
+  type TScene = { stop: () => void; rest: (on: boolean) => void; refresh?: () => void };
   let pageSky: TScene | null = null;
   let skyAs: TLook | null = null;
-  const sceneLook = (look: unknown): TLook | null => (boot.isSavedServer && (look === 'sky' || look === 'xmas') ? look : null);
+  const sceneLook = (look: unknown): TLook | null => (boot.isSavedServer && (look === 'sky' || look === 'xmas' || look === 'wanted') ? look : null);
   let wantSky = sceneLook(boot.look);
   const setSky = () => {
     const on = shown ? wantSky : null;
@@ -622,7 +624,8 @@ if (boot.isSavedServer) {
     }
     skyAs = on;
     if (on && !pageSky && document.body) {
-      pageSky = on === 'sky' ? startPageSky(hasFocus, () => waterPalette) : startPageXmas(hasFocus, () => waterPalette);
+      const start = on === 'sky' ? startPageSky : on === 'xmas' ? startPageXmas : startPageWanted;
+      pageSky = start(hasFocus, () => waterPalette);
       if (resting()) pageSky?.rest(true);
     }
   };
@@ -647,6 +650,7 @@ if (boot.isSavedServer) {
     wantWater = on === true;
     wantSky = sceneLook(look);
     if (ALL_PALETTES.includes(palette as TPalette)) waterPalette = palette as TPalette;
+    pageSky?.refresh?.();
     if (document.body) {
       setWater(wantWater);
       setSky();

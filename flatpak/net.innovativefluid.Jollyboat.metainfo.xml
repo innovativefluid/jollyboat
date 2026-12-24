@@ -82,6 +82,12 @@
   </keywords>
 
   <releases>
+    <release version="0.4.21" date="2026-12-24">
+      <description>
+        <p>A new theme, Wanted: graffiti and street racing. Behind the chat is a concrete wall in low yellow sun, and the name of the channel you are in is sprayed on it; go to another channel and the view whips along the wall while a can sprays the next name. In front of it everything is black ink with torn edges, with titles in blackletter and buttons as blocks of yellow paint. It comes in four cans of paint: rust, red, green and chrome.</p>
+        <p>In every theme: scrollbars have the theme's own look again, and whoever talks no longer gets Sharkord's green glow on top of the theme's own mark. In Christmas and Pixel Sky the buttons over a message have a background again. In Christmas the chat no longer slides out of a narrow window.</p>
+      </description>
+    </release>
     <release version="0.4.20" date="2026-12-21">
       <description>
         <p>Security: the proxy login and a kept Sharkord login are never sent on when a server redirects to another address. A server's page can no longer bind more than four typing keys (letters, digits and the like without ctrl or alt) as hotkeys. A tab that shows another site than its server, a login page for example, carries that site's name. Notification pictures are checked before they are opened.</p>

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="../theme/retro.css" />
     <link rel="stylesheet" href="../theme/sky.css" />
     <link rel="stylesheet" href="../theme/xmas.css" />
+    <link rel="stylesheet" href="../theme/wanted.css" />
     <style>
       /* the bar above a server: the lcd look (dark tokens in theme.css), dark when the sharkord
          page below is (data-theme), else with the colour mode */
@@ -226,6 +227,51 @@
       @keyframes xm-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
       @media (prefers-reduced-motion: reduce) {
         [data-look='xmas'] .tab.born { animation: none; }
+      }
+      /* wanted: the bar is the top of the ink that runs down over the page; tabs and buttons are
+         striped plates, the tab shown is lit and in yellow brackets, the settings a block of paint */
+      :root[data-look='wanted'] body { background: var(--wt-ink); border-bottom: 0; }
+      [data-look='wanted'] .bar { gap: 7px; }
+      [data-look='wanted'] .name { font: 400 21px/1 var(--wt-title); color: var(--wt-bone); padding-bottom: 2px; }
+      [data-look='wanted'] .name .app { font: 400 12px/1 var(--wt-wide); color: var(--wt-dim); }
+      [data-look='wanted'] .chip {
+        position: relative; isolation: isolate; height: 24px; padding: 0 12px 0 9px; border: 0; border-radius: 0;
+        font: 400 12px/1 var(--wt-wide); color: var(--wt-dim); background: none;
+      }
+      [data-look='wanted'] :is(.zoom .chip, .add, #more, .more-tabs) { padding: 0 8px; font: 700 17px/1 var(--wt-font); }
+      [data-look='wanted'] .chip::before {
+        content: ''; position: absolute; inset: 0; z-index: -1; background: var(--wt-fade), var(--wt-stripes), var(--wt-plate);
+        -webkit-mask: url('../../../resources/wanted/kit/bar.webp') 0 0 / 900px 100%; mask: url('../../../resources/wanted/kit/bar.webp') 0 0 / 900px 100%;
+      }
+      [data-look='wanted'] .chip:hover { color: #fff; }
+      [data-look='wanted'] .chip:hover::before { background: var(--wt-fade), var(--wt-hot), var(--wt-plate2); }
+      [data-look='wanted'] #settings { padding: 0 14px; margin: 0 6px; color: var(--wt-on-sun); }
+      [data-look='wanted'] #settings::before { inset: -2px -7px -3px; background: url('../../../resources/wanted/kit/block-sun.webp') 0 0 / 100% 100% no-repeat; -webkit-mask: none; mask: none; }
+      [data-look='wanted'] #settings:hover::before { background-image: url('../../../resources/wanted/kit/block-hot.webp'); }
+      [data-look='wanted'] .tabs { gap: 8px; padding: 3px; }
+      [data-look='wanted'] .tabs .chip { padding: 0 10px 0 6px; gap: 7px; }
+      [data-look='wanted'] .tab.fill { color: #fff; }
+      [data-look='wanted'] .tab.fill::before { background: linear-gradient(90deg, #3b301b 34%, transparent), var(--wt-hot), var(--wt-plate); }
+      [data-look='wanted'] .tab.fill::after {
+        --l: 8px; --t: 2px; --g: linear-gradient(var(--wt-lock) 0 0);
+        content: ''; position: absolute; inset: -2px; pointer-events: none;
+        background: var(--g) 0 0 / var(--l) var(--t), var(--g) 0 0 / var(--t) var(--l), var(--g) 100% 0 / var(--l) var(--t), var(--g) 100% 0 / var(--t) var(--l), var(--g) 0 100% / var(--l) var(--t), var(--g) 0 100% / var(--t) var(--l), var(--g) 100% 100% / var(--l) var(--t), var(--g) 100% 100% / var(--t) var(--l);
+        background-repeat: no-repeat; animation: wt-snap 300ms var(--wt-ease) both;
+      }
+      [data-look='wanted'] .tab .ico { border-radius: 0; background: var(--wt-plate2); color: var(--wt-bone); font-size: 8px; }
+      [data-look='wanted'] .tab .unread { width: 7px; height: 11px; border-radius: 0; background: var(--wt-blood); transform: skewX(-14deg); }
+      [data-look='wanted'] .tab .count, [data-look='wanted'] .tab.fill .count { min-width: 16px; height: 15px; border-radius: 0; background: var(--wt-blood); color: #0a0805; font: 400 10px/15px var(--wt-wide); transform: skewX(-10deg); }
+      [data-look='wanted'] .tab svg.voice { color: var(--wt-acid); }
+      [data-look='wanted'] .tab .x { border-radius: 0; }
+      [data-look='wanted'] .tab.off { opacity: 1; color: var(--wt-mute); }
+      [data-look='wanted'] .tab.born { animation: wt-panel-in 320ms var(--wt-ease) backwards; }
+      [data-look='wanted'] .zoom span { font: 400 12px/1 var(--wt-wide); min-width: 46px; }
+      [data-look='wanted'] .controls { border-left: 0; }
+      [data-look='wanted'] .controls button:hover { background: var(--wt-plate2); color: #fff; }
+      [data-look='wanted'] .controls button#close:hover { background: var(--wt-blood); color: #0a0805; }
+      [data-look='wanted'] :is(.chip, .controls button):focus-visible { outline: 2px solid var(--wt-acid); outline-offset: 1px; }
+      @media (prefers-reduced-motion: reduce) {
+        [data-look='wanted'] .tab.born, [data-look='wanted'] .tab.fill::after { animation: none; }
       }
       @media (prefers-reduced-motion: reduce) {
         [data-look='retro'] .tab.born, [data-look='retro'] .tab .unread, [data-look='retro'] .tab .count, [data-look='retro'] .tab svg.voice path { animation: none; }

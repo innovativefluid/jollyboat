@@ -1,9 +1,12 @@
 // A theme on the server page (opt-in): the app's own lcd look (resources/themes/lcd.css), the
 // water look (resources/themes/water.css), the retro look (resources/themes/retro.css), the pixel sky
-// (resources/themes/pixelsky.css), christmas (resources/themes/christmas.css) or custom.css next to the settings. Put into the page
-// as soon as a new one starts (before its first paint), and for custom.css again whenever the
-// file changes. Only a saved server's own pages get it, not a login page it leads through. `url("jollyboat-font:Name")` in either becomes one of the
-// app's bundled fonts as a data url (Sharkord's own content policy allows those).
+// (resources/themes/pixelsky.css), christmas (resources/themes/christmas.css), wanted
+// (resources/themes/wanted.css) or custom.css next to the settings. Put into the page as soon as a
+// new one starts (before its first paint), and for custom.css again whenever the file changes.
+// Only a saved server's own pages get it, not a login page it leads through.
+// `url("jollyboat-font:Name")` in either becomes one of the app's bundled fonts as a data url, and
+// `url("jollyboat-wanted:name")` one of the Wanted theme's shapes (Sharkord's own content policy
+// allows data urls).
 
 import { app, shell, type WebContents } from 'electron';
 import { copyFileSync, existsSync, readdirSync, readFileSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
@@ -13,7 +16,7 @@ import { findServerByUrl, getSettings } from './settings';
 import { isTinted, PALETTES } from '../shared/types';
 
 const MAX_BYTES = 1024 * 1024;
-const FONTS = ['PixelifySans', 'Fredoka', 'Nunito', 'DotGothic16', 'JollyboatSky', 'JollyboatSkyBold', 'JollyboatSkyDisplay', 'MountainsOfChristmas'];
+const FONTS = ['PixelifySans', 'Fredoka', 'Nunito', 'DotGothic16', 'JollyboatSky', 'JollyboatSkyBold', 'JollyboatSkyDisplay', 'MountainsOfChristmas', 'FatcapBlack', 'FatcapWide', 'Barlow', 'BarlowBold'];
 
 const cssPath = () => join(app.getPath('userData'), 'custom.css');
 const themePath = (name = 'lcd') => join(__dirname, `../../resources/themes/${name}.css`);
@@ -23,7 +26,7 @@ const assetsDir = () => join(__dirname, '../renderer/assets');
 const pages = new Map<WebContents, string | null>();
 let watcher: FSWatcher | null = null;
 let applyTimer: NodeJS.Timeout | null = null;
-const fontCache = new Map<string, string>();
+const fontCache = new Map<string, string>(); // and shapes: 'wanted/<name>'
 
 /** one of our fonts as a data url (the build gives the file a hash: found by its name) */
 const fontDataUrl = (name: string) => {
@@ -41,7 +44,25 @@ const fontDataUrl = (name: string) => {
   }
 };
 
-const withFonts = (css: string) => css.replace(/url\(\s*["']?jollyboat-font:([A-Za-z0-9]+)["']?\s*\)/g, (_m, name: string) => `url("${fontDataUrl(name)}")`);
+/** one of the Wanted theme's shapes (ink edges, paint blocks) as a data url */
+const shapeDataUrl = (name: string) => {
+  const key = `wanted/${name}`;
+  let url = fontCache.get(key);
+  if (url === undefined) {
+    try {
+      url = `data:image/webp;base64,${readFileSync(join(__dirname, `../../resources/wanted/kit/${name}.webp`)).toString('base64')}`;
+    } catch {
+      url = '';
+    }
+    fontCache.set(key, url);
+  }
+  return url;
+};
+
+const withFonts = (css: string) =>
+  css
+    .replace(/url\(\s*["']?jollyboat-font:([A-Za-z0-9]+)["']?\s*\)/g, (_m, name: string) => `url("${fontDataUrl(name)}")`)
+    .replace(/url\(\s*["']?jollyboat-wanted:([a-z-]+)["']?\s*\)/g, (_m, name: string) => `url("${shapeDataUrl(name)}")`);
 
 const readFile = (path: string) => {
   try {
@@ -69,6 +90,8 @@ const readyCss = () => {
 const themeCss = () => {
   const { theme } = getSettings();
   if (theme === 'jollyboat') return readFile(themePath('lcd'));
+  // (its palettes are paint on the wall behind the page: the page's css is the same for all)
+  if (theme === 'wanted') return readFile(themePath('wanted'));
   // tinted themes: another palette is a file of colours put after the theme
   if (theme === 'retro' || theme === 'water' || theme === 'christmas' || theme === 'pixelsky') {
     const palette = getSettings().palettes[theme];

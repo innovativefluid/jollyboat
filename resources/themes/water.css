@@ -390,6 +390,8 @@ html [data-testid="member-item"]:has([data-status="offline"]) [data-slot="avatar
 
 /* who is talking: a ring of light that glows brighter and pulses quicker with the voice. the
    ring keeps its width and the tile its size (a swelling tile in the voice view was jarring) */
+/* (sharkord's own green glow is a ::before) */
+html [class*="speaking-effect-"]::before { content: none; }
 html .speaking-effect-low, html .speaking-effect-medium, html .speaking-effect-high { outline: none; box-shadow: 0 0 0 2px rgba(var(--w-glow), 0.85), 0 0 8px rgba(var(--w-glow), 0.55); }
 html .speaking-effect-low { animation: none; }
 html .speaking-effect-medium { animation: jb-talk 0.9s ease-in-out infinite alternate; }
@@ -444,7 +446,7 @@ html ::-webkit-scrollbar { width: 9px; height: 9px; }
 html ::-webkit-scrollbar-track { background: transparent; }
 html ::-webkit-scrollbar-thumb { background: linear-gradient(to right, rgba(255, 255, 255, 0.5), rgba(var(--w-liq-a), 0.6)); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
 html ::-webkit-scrollbar-thumb:hover { background: linear-gradient(to right, rgba(255, 255, 255, 0.6), rgb(var(--w-liq-a))); background-clip: padding-box; }
-html body { scrollbar-color: rgba(var(--w-liq-a), 0.6) transparent; }
+html body, html body * { scrollbar-color: rgba(var(--w-liq-a), 0.6) transparent; }
 
 /* anyone who asked their system for less motion: still water */
 @media (prefers-reduced-motion: reduce) {

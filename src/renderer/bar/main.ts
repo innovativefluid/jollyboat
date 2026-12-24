@@ -30,7 +30,7 @@ const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
 let waterAs = '';
 let barSky: Pick<TSky, 'stop' | 'rest'> | null = null;
-const startWater = (look: 'lcd' | 'water' | 'retro' | 'sky' | 'xmas') => {
+const startWater = (look: typeof window.shell.look) => {
   // (already running as wanted: left alone)
   if (look === waterAs && (water || look !== 'water')) return;
   waterAs = look;

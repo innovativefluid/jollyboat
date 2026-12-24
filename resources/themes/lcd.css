@@ -181,6 +181,8 @@ html .border-r, html .border-l, html .border-b, html .border-t, html .border { b
 /* who is talking: an ink outline that blinks between ink and dim like an lcd segment, the louder
    the quicker. it never changes its size or place (on a big video tile a moving outline read as
    the tile itself jumping). no glow */
+/* (sharkord's own green glow is a ::before) */
+html [class*="speaking-effect-"]::before { content: none; }
 html .speaking-effect-low, html .speaking-effect-medium, html .speaking-effect-high { box-shadow: none; outline: 2px solid var(--jb-ink); outline-offset: 2px; }
 html .speaking-effect-low { animation: jb-talk 1.2s steps(2, jump-none) infinite; }
 html .speaking-effect-medium { animation: jb-talk 0.8s steps(2, jump-none) infinite; }
@@ -299,7 +301,7 @@ html ::-webkit-scrollbar { width: 8px; height: 8px; }
 html ::-webkit-scrollbar-track { background: transparent; }
 html ::-webkit-scrollbar-thumb { background: var(--jb-dim); border-radius: 4px; border: 2px solid var(--background); }
 html ::-webkit-scrollbar-thumb:hover { background: var(--jb-ink); }
-html body { scrollbar-color: var(--jb-dim) transparent; }
+html body, html body * { scrollbar-color: var(--jb-dim) transparent; }
 
 /* the times beside names: sharkord fades its main colour there, which these colours do not carry */
 html .text-primary\/60 { color: var(--muted-foreground); }

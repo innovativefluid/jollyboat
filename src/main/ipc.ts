@@ -4,7 +4,7 @@ import { finishPositioning, isWayland, refreshOverlay, setOverlayHeight, startPo
 import { editCustomCss, refreshCustomCss } from './customcss';
 import { currentLang, onLanguageChange, t } from './lang';
 import { applyColorMode } from './colormode';
-import { broadcastLook, currentLook, currentPalette } from './look';
+import { broadcastLook, currentLook, currentPalette, wantedPicture } from './look';
 import { getAutoStart, isAutoStartSupported, setAutoStart } from './autostart';
 import { basicHeaderFor } from './basic-auth';
 import { readCapped } from './fetch-safe';
@@ -86,7 +86,7 @@ const pickSettingsPatch = (patch: unknown): Partial<TSettings> => {
   if (typeof p.overlay === 'boolean') out.overlay = p.overlay;
   if (typeof p.reopenTabs === 'boolean') out.reopenTabs = p.reopenTabs;
   if (typeof p.serverTabs === 'boolean') out.serverTabs = p.serverTabs;
-  if (p.theme === 'none' || p.theme === 'jollyboat' || p.theme === 'water' || p.theme === 'retro' || p.theme === 'pixelsky' || p.theme === 'christmas' || p.theme === 'custom') out.theme = p.theme;
+  if (p.theme === 'none' || p.theme === 'jollyboat' || p.theme === 'water' || p.theme === 'retro' || p.theme === 'pixelsky' || p.theme === 'christmas' || p.theme === 'wanted' || p.theme === 'custom') out.theme = p.theme;
   const pal = (p.palettes ?? null) as Record<string, unknown> | null;
   if (pal) {
     const next = { ...getSettings().palettes };
@@ -289,6 +289,9 @@ export const registerIpc = ({ connectToServer, spellcheckAtStart, onLookChange, 
 
   // "remember my login" (the server's opt-in): the name and password of a login that just worked
   // on the page are kept
+  // the wanted theme's wall, for the page's preload and our own windows
+  ipcMain.handle('shell:wanted', (event, name: unknown) => wantedPicture(event.senderFrame?.url ?? '', name));
+
   ipcMain.handle('server:remembers', (event) => !!findServerByUrl(event.senderFrame?.url ?? '')?.rememberLogin);
   ipcMain.on('server:account', (event, raw: unknown) => {
     const server = findServerByUrl(event.senderFrame?.url ?? '');
