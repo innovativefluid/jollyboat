@@ -54,7 +54,7 @@ A new Sharkord release can need a Jollyboat release before its desktop mode work
 
 ## Themes
 
-Pick one under **servers and settings**; Water, Retro, Pixel Sky, Christmas and Wanted come in a few colours, picked with the little squares beside the theme menu. The app's own windows (the bar, the setup window, the overlay) follow along, and each theme has its own tray icon.
+Pick one under **servers and settings**; Water, Retro, Pixel Sky, Christmas and Wanted come in a few colours, picked with the little squares beside the theme menu. The app's own windows (the bar, the setup window, the overlay) follow along, and each theme has its own icon for the tray and the taskbar.
 
 - **Sharkord** — Sharkord as it is.
 - **Jollyboat** — an lcd look: pixel type for headings, pill buttons, presence you can tell apart at a glance, a few stepped animations.

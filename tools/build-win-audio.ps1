@@ -16,7 +16,7 @@ foreach ($t in @(@{ arch = 'x64'; vc = 'x64' }, @{ arch = 'arm64'; vc = 'amd64_a
   @(
     '@echo off'
     "call `"$vcvars`" $($t.vc) >nul || exit /b 1"
-    "cl /nologo /O2 /EHsc /std:c++17 /W3 /MT /guard:cf /DUNICODE /D_UNICODE native\win-audio\jollyboat-audio.cpp /Fo$obj\ /Fe:$out\jollyboat-audio.exe /link /guard:cf ole32.lib mmdevapi.lib"
+    "cl /nologo /O2 /EHsc /std:c++17 /W3 /MT /guard:cf /DUNICODE /D_UNICODE native\win-audio\jollyboat-audio.cpp /Fo$obj\ /Fe:$out\jollyboat-audio.exe /link /guard:cf ole32.lib mmdevapi.lib shell32.lib"
   ) | Set-Content -Encoding ascii $bat
   cmd /c $bat
   if ($LASTEXITCODE) { throw "helper build failed ($($t.arch))" }

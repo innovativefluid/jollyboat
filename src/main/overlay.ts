@@ -11,6 +11,7 @@ import { BrowserWindow, screen } from 'electron';
 import type { TOverlayState, TVoiceMember, TVoiceState } from '../shared/types';
 import { t } from './lang';
 import { appIconFile } from './tray';
+import { offTaskbar } from './shortcuts';
 import { pageUrl, preloadPath } from './paths';
 import { getSettings, saveSettings } from './settings';
 
@@ -87,6 +88,7 @@ const create = () => {
     webPreferences: { preload: preloadPath(), sandbox: true, contextIsolation: true, backgroundThrottling: false }
   });
 
+  offTaskbar.add(win);
   // above fullscreen games and on every workspace, where the system allows it
   win.setAlwaysOnTop(true, 'screen-saver');
   // left out of screen captures (windows 10 2004+, mac): a shared screen does not carry the

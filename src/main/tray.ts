@@ -9,6 +9,7 @@ import { log } from './log';
 import { t, whenLanguageChanges } from './lang';
 import { getSettings } from './settings';
 import { iconPath } from './paths';
+import { refreshTaskbar, setShortcutIcons } from './shortcuts';
 
 type TTrayActions = {
   toggle: () => void;
@@ -80,7 +81,7 @@ const renderBadge = () => {
 
   if (process.platform === 'win32') {
     if (!win) return;
-    if (unread() > 0) win.setOverlayIcon(iconFor('overlay-unread'), `${unread()} new messages`);
+    if (unread() > 0) win.setOverlayIcon(iconFor('overlay-unread'), t('{n} new', { n: unread() }));
     else win.setOverlayIcon(null, '');
   } else {
     app.setBadgeCount(unread());
@@ -209,7 +210,6 @@ export const clearUnread = () => {
   actions?.getMainWindow()?.flashFrame(false);
 };
 
-/** the theme changed: its icons (the tray's, the taskbar overlay) */
 /** the app's icon in the current theme (the window, the taskbar, the dock): the Jollyboat theme
  *  keeps the app's own icon, every other theme its tray set's boat (app.png / app.ico, from
  *  tools/make-icons.py) */
@@ -228,8 +228,22 @@ const refreshAppIcon = () => {
   if (process.platform === 'darwin') app.dock?.setIcon(nativeImage.createFromPath(file.replace(/\.ico$/, '.png')));
 };
 
+// windows: the shortcuts the taskbar takes its icon from. at the start (an update writes them
+// anew) and with a new theme, once nobody is clicking through the colours any more
+let shortcutTimer: NodeJS.Timeout | null = null;
+export const themeShortcuts = (delay = 0) => {
+  if (process.platform !== 'win32') return;
+  if (shortcutTimer) clearTimeout(shortcutTimer);
+  shortcutTimer = setTimeout(() => {
+    // (the unread mark sits on the button)
+    if (setShortcutIcons(traySet() === 'lcd' ? null : appIconFile())) void refreshTaskbar(renderBadge);
+  }, delay);
+};
+
+/** the theme changed: its icons (the windows', the taskbar's, the tray's) */
 export const refreshTrayTheme = () => {
   refreshAppIcon();
+  themeShortcuts(600);
   if (!tray) return;
   renderIcon();
   renderBadge();

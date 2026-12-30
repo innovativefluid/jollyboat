@@ -44,6 +44,8 @@ jobs:
           ./tools/build-win-audio.ps1
           build/win-audio/x64/jollyboat-audio.exe version
           if ($LASTEXITCODE) { throw 'helper did not run' }
+          build/win-audio/x64/jollyboat-audio.exe icons
+          if ($LASTEXITCODE) { throw 'helper could not tell the shell about icons' }
           build/win-audio/x64/jollyboat-audio.exe sessions
           Write-Output "sessions exit $LASTEXITCODE (3 = no audio device on the runner)"
           $global:LASTEXITCODE = 0

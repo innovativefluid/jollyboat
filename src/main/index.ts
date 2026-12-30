@@ -16,7 +16,7 @@ import { refreshAutoStart } from './autostart';
 import { claimLinksIfFree, findDeepLink, parseDeepLink, PROTOCOL } from './deeplinks';
 import { findServerByUrl, getSettings, onServersChanged, saveSettings } from './settings';
 import { flushLog, log, logFile, logSettled, openLogFile } from './log';
-import { addUnread, clearUnread, createTray, hasTray, setServerName, setTitleUnread, setVoiceState, appIconFile } from './tray';
+import { addUnread, clearUnread, createTray, hasTray, setServerName, setTitleUnread, setVoiceState, appIconFile, themeShortcuts } from './tray';
 import { installDesktopBridge, sendListVisible, type TConnection } from './desktop';
 import type { TBarState, TTab, TVoiceMember, TVoiceState } from '../shared/types';
 import { applySpellcheck, blockDictionaryDownloads } from './privacy';
@@ -1462,6 +1462,7 @@ if (!app.requestSingleInstanceLock()) {
       })
     );
     if (process.env.JOLLYBOAT_SMOKE) return runSmokeTest();
+    step('shortcut icons', () => themeShortcuts());
 
     // --hidden (autostart): stay in the tray until the user asks for a window. (also the run the
     // installer starts after an update that began from such a start)

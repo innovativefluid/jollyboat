@@ -12,12 +12,12 @@
 
 import { app, type WebContents } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { release } from 'node:os';
 import { log } from './log';
 import { t } from './lang';
+import { runWinHelper, winHelper } from './win-helper';
 
 type TScreenAudioMode = 'loopback-own-excluded' | 'loopback' | 'pipewire' | 'none';
 
@@ -143,37 +143,15 @@ const keyOf = (n: Record<string, string>) =>
 // (native/win-audio) lists the apps playing and records one of them as 48 khz stereo s16 on its
 // stdout; the chunks go to the page that shares, which makes an audio track of them (preload)
 
-const appAudioHelper = () => {
-  if (process.platform !== 'win32') return null;
-  const file = app.isPackaged
-    ? join(process.resourcesPath, 'jollyboat-audio.exe')
-    : join(app.getAppPath(), 'build', 'win-audio', process.arch, 'jollyboat-audio.exe');
-  return existsSync(file) ? file : null;
-};
 // dev only: a tone instead of an app, to try the page side anywhere
 const fakeAppAudio = () => !app.isPackaged && !!process.env.JOLLYBOAT_FAKE_APPAUDIO;
-const pcmSupported = () => fakeAppAudio() || (!!appAudioHelper() && windowsBuild() >= 19041);
-
-const runHelper = (args: string[], timeout = 3000) =>
-  new Promise<string>((resolve) => {
-    const file = appAudioHelper();
-    if (!file) return resolve('');
-    const child = spawn(file, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    let out = '';
-    child.stdout.on('data', (d: Buffer) => (out += d.toString('utf8')));
-    const timer = setTimeout(() => child.kill(), timeout);
-    child.on('error', () => resolve(''));
-    child.on('close', () => {
-      clearTimeout(timer);
-      resolve(out);
-    });
-  });
+const pcmSupported = () => fakeAppAudio() || (!!winHelper() && windowsBuild() >= 19041);
 
 const listPcmApps = async (): Promise<TSoundApp[]> => {
   if (fakeAppAudio()) return [{ id: 'pid:1', name: 'Test tone' }];
   const ours = new Set(app.getAppMetrics().map((m) => m.pid));
   const byExe = new Map<string, { pid: number; name: string; active: boolean }>();
-  for (const line of (await runHelper(['sessions'])).split('\n')) {
+  for (const line of (await runWinHelper(['sessions'])).split('\n')) {
     let s: { pid?: unknown; exe?: unknown; name?: unknown; active?: unknown };
     try {
       s = JSON.parse(line);
@@ -228,7 +206,7 @@ const startPcm = (wc: WebContents, id: string) => {
     log('screen-audio', 'app sound started (fake)');
     return true;
   }
-  const file = appAudioHelper();
+  const file = winHelper();
   if (!file) return false;
   const child = spawn(file, ['capture', String(pid)], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   let rest = Buffer.alloc(0);

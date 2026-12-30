@@ -6,7 +6,9 @@
 - build/pixel/tray-32.txt  the tray mark (same boat; muted/deafened cuts and the unread dot are drawn here)
 
 Legend: '#' ink, 'g' dim, 'w' spark, '.' glass. Colours are the lcd scheme from the design spec.
-The app icon and the pixel tray sets are scaled nearest-neighbour; nothing is ever smoothed.
+The app icon and the pixel tray sets are scaled nearest-neighbour, by whole steps; nothing is
+ever smoothed. 16 to 36 px (the windows tray and taskbar at 100 to 150 %) are drawn for
+themselves (small_boat): half of the big one's pixels would be half a boat.
 
 The tray has one set per theme, each from the theme's dark scheme (resources/tray/<set>/):
 - lcd       the Jollyboat theme: the pixel boat in the lcd's dark colours
@@ -21,7 +23,7 @@ The tray has one set per theme, each from the theme's dark scheme (resources/tra
             hull in yellow paint, three red slashes for water; the sail goes green while you talk
 States: normal, voice (in a call: the sail hollow), talking (the sail lit / full of water),
 muted (a bar across), deafened (a cross), each also -unread (a dot / bubble top left), and
-overlay-unread (the windows taskbar overlay).
+overlay-unread (the mark on windows' taskbar button; .ico only).
 """
 import io
 import struct
@@ -39,6 +41,12 @@ DIM = (0x46, 0x50, 0x3E, 255)
 SPARK = (0xEC, 0xF4, 0xD4, 255)
 CLEAR = (0, 0, 0, 0)
 INK = {'#': FG, 'g': DIM, 'w': SPARK}
+
+# every size windows asks for between 100 and 200 %: the tray's 16 to 32, the taskbar's 24 to 48,
+# the unread mark on a taskbar button 16 to 32
+TRAY_SIZES = (16, 20, 24, 32, 40, 48, 64)
+APP_SIZES = (16, 20, 24, 30, 32, 36, 48, 64, 128, 256)
+OVERLAY_SIZES = (16, 20, 24, 32)
 
 
 def rrect(px, x0, y0, x1, y1, r, c):
@@ -70,6 +78,49 @@ def stamp(img, mapfile, off):
 
 def nearest(img, size):
     return img.resize((size, size), Image.NEAREST)
+
+
+# the boat at the sizes between, in the maps' letters: where the mast stands, how many rows the sail
+# has, the mast's rows under it, the hull's rows inside its outline, the rows of the waves
+SMALL = {
+    16: dict(mast=6, sail=5, gap=0, inner=1, waves=(13,)),
+    20: dict(mast=8, sail=7, gap=1, inner=2, waves=(17,)),
+    24: dict(mast=10, sail=10, gap=1, inner=3, waves=(21,)),
+    30: dict(mast=12, sail=13, gap=1, inner=4, waves=(26,)),
+    36: dict(mast=15, sail=16, gap=2, inner=5, waves=(31, 33)),
+}
+
+
+def small_boat(n):
+    m = SMALL[n]
+    rows = [['.'] * n for _ in range(n)]
+
+    def put(y, x, text):
+        for i, ch in enumerate(text):
+            if x + i < n - 1:
+                rows[y][x + i] = ch
+
+    y = 2
+    put(y, m['mast'], '#')
+    for k in range(m['sail']):
+        y += 1
+        put(y, m['mast'], '#' + 'w' * k + '#')
+    y += 1
+    put(y, m['mast'], '#' * (m['sail'] + 2))
+    for _ in range(m['gap']):
+        y += 1
+        put(y, m['mast'], '#')
+    y += 1
+    put(y, 2, '#' * (n - 4))
+    for k in range(m['inner']):
+        y += 1
+        put(y, 3 + k, '#' + 'g' * (n - 8 - 2 * k) + '#')
+    y += 1
+    put(y, 3 + m['inner'], '#' * (n - 6 - 2 * m['inner']))
+    for k, y in enumerate(m['waves']):
+        for x in range(2 + 2 * k, n - 3, 3 if n == 16 else 4):
+            put(y, x, '##')
+    return [''.join(r) for r in rows]
 
 
 def ico(frames, path):
@@ -134,16 +185,18 @@ PIXEL_SETS = {
 def tray_pixel(out, c):
     out.mkdir(parents=True, exist_ok=True)
 
-    def fin():
-        img = Image.new('RGBA', (32, 32), CLEAR)
+    def fin(n=32):
+        img = Image.new('RGBA', (n, n), CLEAR)
         px = img.load()
-        r = c.get('radius', 6)
-        rrect(px, 0, 0, 31, 31, r, c['ink'])
-        rrect(px, 1, 1, 30, 30, max(0, r - 1), c['bg'])
-        for x, y, col in c.get('stars', []):
-            px[x, y] = hexc(col)
+        r = round(c.get('radius', 6) * (0.6 if n < 30 else 1))
+        rrect(px, 0, 0, n - 1, n - 1, r, c['ink'])
+        rrect(px, 1, 1, n - 2, n - 2, max(0, r - 1), c['bg'])
+        for k, (x, y, col) in enumerate(c.get('stars', [])):
+            # (small: the sparkle without its rays, and the two stars)
+            if n >= 30 or k in (0, 5, 6):
+                px[x * n // 32, y * n // 32] = hexc(col)
         ink = {'#': c['ink'], 'g': c['hull'], 'w': c['sail']}
-        rows = [r for r in (ROOT / 'build' / 'pixel' / 'tray-32.txt').read_text().split('\n') if r]
+        rows = small_boat(n) if n in SMALL else [r for r in (ROOT / 'build' / 'pixel' / 'tray-32.txt').read_text().split('\n') if r]
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 if ch in ink:
@@ -153,31 +206,35 @@ def tray_pixel(out, c):
     def slash(img, d):
         # a bold bar corner to corner with a glass-coloured outline, so it reads over anything
         px = img.load()
-        for width, colour in ((3, c['bg']), (1, c['cut'])):
-            for t in range(4, 28):
-                x, y = t, (t if d == 1 else 31 - t)
-                for k in range(-width, width + 1):
-                    for (xx, yy) in ((x + k, y), (x, y + k)):
-                        if 2 <= xx <= 29 and 2 <= yy <= 29:
+        n = img.width
+        edge = 2 if n == 32 else 1
+        for reach, colour in (({32: (-3, 3), 24: (-2, 2)}.get(n, (-1, 2)), c['bg']), ({32: (-1, 1), 24: (-1, 1)}.get(n, (0, 1)), c['cut'])):
+            for t in range(n // 8, n - n // 8):
+                x, y = t, (t if d == 1 else n - 1 - t)
+                for k in range(reach[0], reach[1] + 1):
+                    for (xx, yy) in ((x + k, y), (x, y + k * d)):
+                        if edge <= xx < n - edge and edge <= yy < n - edge:
                             px[xx, yy] = colour
         return img
 
     def dot(img):
         # unread: a bright dot with a ring of the dark in the empty top-left corner
         px = img.load()
+        n = img.width
+        at, inside, ring = {16: (3.5, 3, 11), 20: (4.5, 7, 15), 24: (5, 6, 17), 32: (7, 13, 25)}[n]
         for y in range(1, 14):
             for x in range(1, 14):
-                r2 = (x - 7) ** 2 + (y - 7) ** 2
-                if r2 <= 13:
+                r2 = (x - at) ** 2 + (y - at) ** 2
+                if r2 <= inside:
                     px[x, y] = c['dot']
-                elif r2 <= 25:
+                elif r2 <= ring:
                     px[x, y] = c['ring']
         return img
 
     def sail(img, colour):
         px = img.load()
-        for y in range(32):
-            for x in range(32):
+        for y in range(img.height):
+            for x in range(img.width):
                 if px[x, y] == c['sail']:
                     px[x, y] = colour
         return img
@@ -191,27 +248,30 @@ def tray_pixel(out, c):
     }
     for name, f in variants.items():
         for suffix, g in (('', lambda i: i), ('-unread', dot)):
-            img = g(f(fin()))
-            img.save(out / f'{name}{suffix}.png')
-            ico([nearest(img, 16), img, nearest(img, 64)], out / f'{name}{suffix}.ico')
+            at = {n: g(f(fin(n))) for n in (16, 20, 24, 32)}
+            at[32].save(out / f'{name}{suffix}.png')
+            ico([at[16], at[20], at[24], at[32], nearest(at[20], 40), nearest(at[24], 48), nearest(at[32], 64)], out / f'{name}{suffix}.ico')
 
     # the app's own icon in this set (the taskbar, the dock, the window): the plain boat, 8x
     # (not for lcd: the Jollyboat theme keeps the app's own icon, resources/icon.png)
     if out.name != 'lcd':
         app = fin()
         nearest(app, 256).save(out / 'app.png')
-        ico([nearest(app, 16), nearest(app, 24), app, nearest(app, 48), nearest(app, 64), nearest(app, 128), nearest(app, 256)], out / 'app.ico')
+        ico([fin(16), fin(20), fin(24), fin(30), app, fin(36), nearest(fin(20), 40), nearest(fin(24), 48), nearest(app, 64), nearest(app, 128), nearest(app, 256)], out / 'app.ico')
 
-    overlay = Image.new('RGBA', (16, 16), CLEAR)
-    px = overlay.load()
-    for y in range(16):
-        for x in range(16):
-            r2 = (x - 8) ** 2 + (y - 8) ** 2
-            if r2 <= 16:
-                px[x, y] = c['dot']
-            elif r2 <= 30:
-                px[x, y] = c['ring']
-    overlay.save(out / 'overlay-unread.png')
+    def overlay(n):
+        img = Image.new('RGBA', (n, n), CLEAR)
+        px = img.load()
+        m = (n - 1) / 2
+        for y in range(n):
+            for x in range(n):
+                r = math.hypot(x - m, y - m)
+                if r <= n * 0.34:
+                    px[x, y] = c['dot']
+                elif r <= n * 0.48:
+                    px[x, y] = c['ring']
+        return img
+    ico([overlay(n) for n in OVERLAY_SIZES], out / 'overlay-unread.ico')
 
 
 # ---- tray: the water set --------------------------------------------------------------------------
@@ -346,10 +406,10 @@ def tray_water(out, C):
         for suffix, unread in (('', False), ('-unread', True)):
             big = water_icon(32, name, unread, C)
             big.save(out / f'{name}{suffix}.png')
-            ico([water_icon(16, name, unread, C), water_icon(24, name, unread, C), big, water_icon(64, name, unread, C)], out / f'{name}{suffix}.ico')
+            ico([water_icon(n, name, unread, C) for n in TRAY_SIZES], out / f'{name}{suffix}.ico')
     # the app's own icon in this set (the taskbar, the dock, the window), drawn at each size
     water_icon(256, 'normal', False, C).save(out / 'app.png')
-    ico([water_icon(n, 'normal', False, C) for n in (16, 24, 32, 48, 64, 128, 256)], out / 'app.ico')
+    ico([water_icon(n, 'normal', False, C) for n in APP_SIZES], out / 'app.ico')
     # the taskbar overlay: the bubble alone
     ss = 8
     S = 16 * ss
@@ -358,7 +418,7 @@ def tray_water(out, C):
     for r, col in ((7.6, W_DARK), (6.2, W_GLOW), (4.8, W_SPARK)):
         d.ellipse([S / 2 - r * ss, S / 2 - r * ss, S / 2 + r * ss, S / 2 + r * ss], fill=col)
     d.ellipse([S / 2 - 3.6 * ss, S / 2 - 3.6 * ss, S / 2 - 1.2 * ss, S / 2 - 1.2 * ss], fill=(255, 255, 255, 255))
-    o.resize((16, 16), Image.LANCZOS).save(out / 'overlay-unread.png')
+    ico([o.resize((n, n), Image.LANCZOS) for n in OVERLAY_SIZES], out / 'overlay-unread.ico')
 
 
 # ---- tray: the wanted set ------------------------------------------------------------------------
@@ -439,15 +499,15 @@ def tray_wanted(out):
     for name in ('normal', 'voice', 'talking', 'muted', 'deafened'):
         for suffix, unread in (('', False), ('-unread', True)):
             wanted_icon(32, name, unread).save(out / f'{name}{suffix}.png')
-            ico([wanted_icon(n, name, unread) for n in (16, 24, 32, 64)], out / f'{name}{suffix}.ico')
+            ico([wanted_icon(n, name, unread) for n in TRAY_SIZES], out / f'{name}{suffix}.ico')
     wanted_icon(256, 'normal', False).save(out / 'app.png')
-    ico([wanted_icon(n, 'normal', False) for n in (16, 24, 32, 48, 64, 128, 256)], out / 'app.ico')
+    ico([wanted_icon(n, 'normal', False) for n in APP_SIZES], out / 'app.ico')
     S = 16 * 8
     o = Image.new('RGBA', (S, S), CLEAR)
     for g, c in ((0.0, W_INK), (1.6, W_BLOOD)):
         k = S / 16
         ImageDraw.Draw(o).polygon([(x * k, y * k) for x, y in ((4 + g, 1 + g), (15.6 - g, 1 + g), (12 - g, 15 - g), (0.4 + g, 15 - g))], fill=c)
-    o.resize((16, 16), Image.LANCZOS).save(out / 'overlay-unread.png')
+    ico([o.resize((n, n), Image.LANCZOS) for n in OVERLAY_SIZES], out / 'overlay-unread.ico')
 
 
 def main():
@@ -460,7 +520,16 @@ def main():
         nearest(small if s < 32 else big, s).save(icons / f'{s}x{s}.png')
     nearest(big, 512).save(ROOT / 'build' / 'icon.png')
     nearest(big, 512).save(ROOT / 'resources' / 'icon.png')
-    ico([small, nearest(small, 24), big] + [nearest(big, s) for s in (48, 64, 128, 256)], ROOT / 'build' / 'icon.ico')
+    # (the windows program: 20 to 36 px drawn for themselves, like the tray's)
+    middle = {}
+    for n in (20, 24, 30, 36):
+        middle[n] = glass(n, *((1, 4, 3) if n < 30 else (2, 6, 5)))
+        px = middle[n].load()
+        for y, row in enumerate(small_boat(n)):
+            for x, ch in enumerate(row):
+                if ch in INK:
+                    px[x, y] = INK[ch]
+    ico([small, middle[20], middle[24], middle[30], big, middle[36], nearest(middle[20], 40), nearest(middle[24], 48)] + [nearest(big, s) for s in (64, 128, 256)], ROOT / 'build' / 'icon.ico')
 
     tray = ROOT / 'resources' / 'tray'
     for old in tray.glob('*.*'):

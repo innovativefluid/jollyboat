@@ -1,10 +1,13 @@
-// jollyboat-audio: one app's sound for a screen share on Windows (10 2004 / build 19041 and newer).
+// jollyboat-audio: one app's sound for a screen share on Windows (10 2004 / build 19041 and newer),
+// and the one other Windows call Jollyboat needs and Electron does not have.
 //
 //   jollyboat-audio sessions      the apps playing sound right now, one JSON object per line:
 //                                 {"pid":1234,"exe":"spotify.exe","name":"Spotify"}
 //   jollyboat-audio capture <pid> that process's sound (and its child processes'), as raw PCM on
 //                                 stdout: 48 kHz, stereo, signed 16-bit little endian, until stdin
 //                                 closes or stdout is gone
+//   jollyboat-audio icons <lnk>…  has the taskbar and the start menu read these shortcuts' icons
+//                                 again
 //   jollyboat-audio version
 //
 // The capture is WASAPI process loopback (AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK), as in
@@ -14,6 +17,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shlobj.h>
 #include <initguid.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
@@ -311,6 +315,14 @@ int wmain(int argc, wchar_t **argv) {
   std::wstring cmd = argv[1];
   if (cmd == L"version") {
     printf("jollyboat-audio 1\n");
+    return 0;
+  }
+  if (cmd == L"icons") {
+    // first the shell forgets the icons it has kept, then it hears which files to look at again.
+    // the other way round a pinned button at times takes its old icon from the cache and stays so
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+    for (int i = 2; i < argc; i++) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, argv[i], nullptr);
+    printf("told\n");
     return 0;
   }
   // stdout carries pcm: no newline translation

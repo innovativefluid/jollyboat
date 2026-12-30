@@ -82,6 +82,12 @@
   </keywords>
 
   <releases>
+    <release version="0.4.23" date="2026-12-30">
+      <description>
+        <p>Windows: the icon on the taskbar changes with the theme, pinned or not, and the one in the start menu with it. (Windows takes it from the app's shortcuts there; one that you gave an icon of your own stays as it is.) The mark for unread messages on the taskbar icon shows up.</p>
+        <p>The small icons (next to the clock, in the menu behind the arrow, and on a taskbar so full that Windows makes its buttons small) are sharp at every display scale. In the Retro, Pixel Sky, Sharkord and Jollyboat themes parts of the boat's frame were missing there.</p>
+      </description>
+    </release>
     <release version="0.4.22" date="2026-12-24">
       <description>
         <p>Wanted: embers, dust and leaves move at 60 frames a second, 30 while another window has focus, and each frame takes less work than before; on a graphics card that can't keep up the scene is drawn with fewer pixels. The stripes on the channel you are in move along slowly. And a jolly boat floats in a puddle under the wall, painted from the can you picked.</p>
